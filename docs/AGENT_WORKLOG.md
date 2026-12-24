@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-24 14:23 KST · [프로토타입] — 원격 초기 커밋과 로컬 히스토리를 합친다
+
+- 브랜치 `main`.
+- 로컬 `main`과 `origin/main`이 서로 다른 첫 커밋에서 시작해 pull/push가 거절됐다. 원격의 초기 README 커밋을 관련 없는 히스토리로 병합했다.
+- 충돌은 `README.md`, `docs/AGENT_WORKLOG.md`에서 발생했고, 프로젝트 구조와 실행 방법을 담은 로컬 문서를 유지했다.
+- 변경 파일: `README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: 병합 후 충돌 마커가 없는지 확인한다.
+- 남은 이슈: 없음.
+
 ## 2026-12-24 14:20 KST · [프로토타입] — Supervisor Workflow에 LangGraph를 적용한다
 
 - 브랜치 `main`.
@@ -19,3 +28,11 @@
 - 변경 파일: `apps/web/**`, `apps/api/**`, `apps/agent/**`, `libs/shared/**`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `README.md`, `.gitignore`, `.env.example`, `docs/AGENT_WORKLOG.md`.
 - 검증: `pnpm --filter api test`, `pnpm --filter agent test`, e2e, `pnpm --filter web build` 통과. 대시보드에서 주문/예측/엑셀 요청, 복수 Agent 선택, 미매칭, 실행 이력을 확인했다.
 - 남은 이슈: 로컬 3000 포트가 다른 프로젝트에서 사용 중이면 웹을 다른 포트로 실행해야 한다.
+
+## 2026-12-24 12:44 KST · [원격] — 빈 저장소에 초기 README를 추가한다
+
+- 브랜치 `main`. 원격 첫 커밋 `d6ad5f0`.
+- 빈 GitHub 저장소에 초기 `README.md`와 작업 기록을 두고 푸시했다.
+- 변경 파일: `README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: 원격 `origin/main`에 커밋이 올라간 것을 확인했다.
+- 남은 이슈: 이후 로컬 프로토타입 커밋과 히스토리가 갈라졌다.
