@@ -26,6 +26,7 @@ import {
 
 export const WORKFLOW_CHECKPOINTER = Symbol('WORKFLOW_CHECKPOINTER');
 
+/** LangGraph로 Supervisor → Agent → Aggregate 흐름을 실행한다. */
 @Injectable()
 export class SupervisorWorkflow {
   private compiledGraph?: ReturnType<SupervisorWorkflow['buildGraph']>;
@@ -40,11 +41,13 @@ export class SupervisorWorkflow {
     private readonly checkpointer?: BaseCheckpointSaver,
   ) {}
 
+  /** 요청 1건을 그래프에 넣고, 끝난 뒤의 최종 응답을 반환한다. */
   async invoke(request: SupervisorRequest): Promise<SupervisorResponse> {
     const requestId = randomUUID();
     const startedAt = new Date().toISOString();
     const graph = this.getGraph();
 
+    // 초기 상태를 넣고 START부터 END까지 실행한다. thread_id는 체크포인트 구분용이다.
     const finalState = (await graph.invoke(
       {
         requestId,
@@ -67,6 +70,7 @@ export class SupervisorWorkflow {
     return toSupervisorResponse(finalState);
   }
 
+  /** 등록된 Agent 목록이 같으면 컴파일된 그래프를 재사용한다. */
   private getGraph(): ReturnType<SupervisorWorkflow['buildGraph']> {
     const agentKey = this.agentRegistry
       .list()
@@ -81,18 +85,25 @@ export class SupervisorWorkflow {
     return this.compiledGraph;
   }
 
+  /**
+   * 그래프 설계도.
+   * START → supervisor → (선택된 Agent들) → aggregate → END
+   */
   private buildGraph() {
     const graph = new StateGraph(SupervisorState)
+      // 노드 = 상태를 읽고 일부 필드만 갱신하는 작업 단계
       .addNode(SUPERVISOR_NODE, (state) => this.runSupervisor(state))
       .addNode(AGGREGATE_NODE, (state) => this.runAggregate(state))
       .addNode('order', (state) => this.runAgentNode('order', state))
       .addNode('forecast', (state) => this.runAgentNode('forecast', state))
       .addNode('excel', (state) => this.runAgentNode('excel', state))
+      // 고정 엣지: 항상 다음 노드로 이동
       .addEdge(START, SUPERVISOR_NODE)
+      // 조건부 엣지: routeAfterSupervisor()가 다음에 갈 노드 이름을 반환
       .addConditionalEdges(
         SUPERVISOR_NODE,
         (state) => this.routeAfterSupervisor(state),
-        [...AGENT_IDS, AGGREGATE_NODE],
+        [...AGENT_IDS, AGGREGATE_NODE], // 이동 가능한 후보
       )
       .addEdge('order', AGGREGATE_NODE)
       .addEdge('forecast', AGGREGATE_NODE)
@@ -104,6 +115,7 @@ export class SupervisorWorkflow {
     );
   }
 
+  /** 1단계: 질의를 보고 실행할 Agent를 고른다. */
   private async runSupervisor(
     state: SupervisorGraphState,
   ): Promise<Partial<SupervisorGraphState>> {
@@ -115,6 +127,7 @@ export class SupervisorWorkflow {
     };
   }
 
+  /** supervisor 다음에 실행할 노드. 여러 Agent면 배열로 반환되어 병렬 실행된다. */
   private routeAfterSupervisor(
     state: SupervisorGraphState,
   ): Array<AgentId | typeof AGGREGATE_NODE> {
@@ -125,6 +138,7 @@ export class SupervisorWorkflow {
     return state.selectedAgents;
   }
 
+  /** 2단계: 선택된 Agent 하나를 실행하고 결과 1건만 상태에 남긴다. */
   private async runAgentNode(
     agentId: AgentId,
     state: SupervisorGraphState,
@@ -152,11 +166,13 @@ export class SupervisorWorkflow {
       query: state.query,
     });
 
+    // 여러 Agent가 동시에 끝나면 supervisor.state.ts의 reducer가 결과를 이어 붙인다.
     return {
       agentResults: [result],
     };
   }
 
+  /** 3단계: Agent 결과를 모아 최종 status/summary/response를 만든다. */
   private runAggregate(
     state: SupervisorGraphState,
   ): Partial<SupervisorGraphState> {
@@ -176,6 +192,7 @@ export class SupervisorWorkflow {
       };
     }
 
+    // 선택 순서대로 결과를 정렬한다. 하나라도 실패하면 전체 실패로 본다.
     const orderedResults = state.selectedAgents
       .map((agentId) =>
         state.agentResults.find((result) => result.agentId === agentId),
