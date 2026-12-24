@@ -3,8 +3,11 @@ import { AgentRegistry } from '../agents/agent-registry.service.js';
 import { ExcelAgent } from '../agents/excel.agent.js';
 import { ForecastAgent } from '../agents/forecast.agent.js';
 import { OrderAgent } from '../agents/order.agent.js';
+import { AGENT_ROUTER } from './agent-router.js';
 import { AgentOrchestrator } from './agent-orchestrator.service.js';
+import { KeywordAgentRouter } from './keyword-agent.router.js';
 import { SupervisorService } from './supervisor.service.js';
+import { SupervisorWorkflow } from './supervisor.workflow.js';
 
 describe('SupervisorService', () => {
   let supervisorService: SupervisorService;
@@ -14,7 +17,13 @@ describe('SupervisorService', () => {
       providers: [
         AgentRegistry,
         AgentOrchestrator,
+        SupervisorWorkflow,
         SupervisorService,
+        KeywordAgentRouter,
+        {
+          provide: AGENT_ROUTER,
+          useExisting: KeywordAgentRouter,
+        },
         OrderAgent,
         ForecastAgent,
         ExcelAgent,
@@ -46,6 +55,10 @@ describe('SupervisorService', () => {
 
     expect(result.selectedAgents).toEqual(['order', 'excel']);
     expect(result.agentResults).toHaveLength(2);
+    expect(result.agentResults.map((item) => item.agentId)).toEqual([
+      'order',
+      'excel',
+    ]);
   });
 
   it('returns unmatched when no agent keyword is found', async () => {

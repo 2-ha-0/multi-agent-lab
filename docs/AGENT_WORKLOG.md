@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-24 14:20 KST · [프로토타입] — Supervisor Workflow에 LangGraph를 적용한다
+
+- 브랜치 `main`.
+- Agent 서버의 Supervisor 실행을 LangGraph.js `StateGraph`로 옮겼다. Supervisor Node가 키워드로 Agent를 고르고, Conditional Edge가 Worker Agent Node로 분기한 뒤 Aggregate Node가 결과를 취합한다.
+- State는 사용자 요청, 선택된 Agent, 실행 상태, Agent 결과, 최종 응답을 관리한다. 여러 Agent가 선택되면 병렬로 실행한다.
+- `KeywordAgentRouter`와 `AGENT_ROUTER` 토큰으로 라우팅을 분리했고, Checkpoint는 `WORKFLOW_CHECKPOINTER` 주입으로 연결할 수 있게 두었다. LLM은 연결하지 않았다.
+- 변경 파일: `apps/agent/src/supervisor/**`, `apps/agent/package.json`, `apps/agent/README.md`, `README.md`, `pnpm-lock.yaml`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `test:e2e`, `lint` 통과. 대시보드에서 주문+엑셀 복수 Agent 실행을 확인했다.
+- 남은 이슈: 없음.
+
 ## 2026-12-24 13:10 KST · [프로토타입] — Supervisor 기반 Multi-Agent 모노레포를 구성한다
 
 - 브랜치 `main`. 초기 커밋.

@@ -20,7 +20,7 @@ multi-agent-lab/
 | --- | --- |
 | `apps/web` | 요청 입력, 선택 Agent, 실행 상태, 결과, 이력을 표시합니다. |
 | `apps/api` | 프론트엔드 요청을 받고 Agent 서버로 전달한 뒤 실행 이력을 보관합니다. |
-| `apps/agent` | Supervisor가 Agent를 선택하고, Registry/Orchestrator를 통해 Worker Agent를 실행합니다. |
+| `apps/agent` | LangGraph Supervisor Workflow가 Agent를 선택하고, Worker Agent Node를 실행한 뒤 결과를 취합합니다. |
 | `libs/shared` | Agent Request/Response, Supervisor 결과, 이력 타입을 공유합니다. |
 
 ## 실행 흐름
@@ -28,10 +28,10 @@ multi-agent-lab/
 1. 사용자가 Next.js 화면에서 요청을 입력합니다.
 2. NestJS API 서버가 `POST /requests`로 요청을 받습니다.
 3. API 서버가 Agent 서버의 `POST /supervisor/execute`로 전달합니다.
-4. Supervisor가 요청 키워드를 분석해 Agent를 선택합니다.
-5. Agent Registry에서 선택된 Agent를 조회합니다.
-6. Agent Orchestrator가 선택된 Agent를 실행합니다.
-7. Supervisor가 결과를 취합합니다.
+4. Supervisor Node가 요청 키워드를 분석해 실행할 Agent를 선택합니다.
+5. Conditional Edge가 선택된 Agent Node로 분기합니다.
+6. 각 Worker Agent Node가 Registry에서 Agent를 조회해 실행합니다.
+7. Aggregate Node가 결과를 취합하고 최종 응답을 만듭니다.
 8. Agent 서버가 결과를 반환합니다.
 9. API 서버가 이력을 저장하고 프론트엔드에 최종 결과를 전달합니다.
 
@@ -106,7 +106,9 @@ pnpm --filter api test:e2e
 
 1. `apps/agent/src/agents`에 `Agent` 인터페이스를 구현한 클래스를 추가합니다.
 2. `AgentsModule`에 provider로 등록하고 `onModuleInit`에서 Registry에 등록합니다.
-3. 키워드만 정의하면 Supervisor가 자동으로 선택 후보에 포함합니다.
+3. `libs/shared`의 `AGENT_IDS`에 Agent ID를 추가하고, Workflow에 해당 Agent Node와 Aggregate Edge를 연결합니다.
+
+Supervisor Workflow는 LangGraph `StateGraph`로 구성됩니다. 현재 Agent 선택은 `KeywordAgentRouter`가 담당하며, 이후 `AGENT_ROUTER` 구현만 교체하면 LLM 기반 라우팅으로 확장할 수 있습니다. Checkpoint는 `WORKFLOW_CHECKPOINTER`를 주입하면 연결할 수 있습니다.
 
 ## 이번 범위에서 제외한 항목
 
