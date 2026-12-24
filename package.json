@@ -1,0 +1,16 @@
+{
+  "name": "multi-agent-lab",
+  "private": true,
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "build:shared": "pnpm --filter @multi-agent-lab/shared build",
+    "dev:shared": "pnpm --filter @multi-agent-lab/shared dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api start:dev",
+    "dev:agent": "pnpm --filter agent start:dev",
+    "dev": "pnpm build:shared && pnpm --parallel --filter @multi-agent-lab/shared --filter api --filter agent --filter web dev",
+    "build": "pnpm build:shared && pnpm --filter api build && pnpm --filter agent build && pnpm --filter web build",
+    "test": "pnpm build:shared && pnpm --filter api test && pnpm --filter agent test",
+    "test:e2e": "pnpm build:shared && pnpm --filter api test:e2e && pnpm --filter agent test:e2e"
+  }
+}
