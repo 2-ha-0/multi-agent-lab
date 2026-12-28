@@ -37,7 +37,7 @@ multi-agent-lab/
 
 키워드 예시:
 
-- 주문, 배송, order, SITE_A, SITE_B, 거래처 A/B, LCN, 롯데 → `OrderAgent`
+- 주문, 배송, order, SITE_A, SITE_B, 거래처 A/B, LCN, 롯데, 킴스클럽 → `OrderAgent`
 - 예측, 수요, forecast → `ForecastAgent`
 - 엑셀, excel, csv → `ExcelAgent`
 - `주문 내역을 엑셀로 만들어줘`처럼 여러 키워드가 있으면 Agent를 함께 실행합니다.

@@ -8,6 +8,7 @@ import { ScreenshotService } from './common/screenshot.service.js';
 import { MockSiteServer } from './mock/mock-site.server.js';
 import { OrderDownloadService } from './order-download.service.js';
 import { SiteWorkflowRegistry } from './site-workflow.registry.js';
+import { KimsclubWorkflow } from './workflows/kimsclub.workflow.js';
 import { LcnWorkflow } from './workflows/lcn.workflow.js';
 import { SiteAWorkflow } from './workflows/site-a.workflow.js';
 import { SiteBWorkflow } from './workflows/site-b.workflow.js';
@@ -25,6 +26,7 @@ import { SiteBWorkflow } from './workflows/site-b.workflow.js';
     SiteAWorkflow,
     SiteBWorkflow,
     LcnWorkflow,
+    KimsclubWorkflow,
     OrderDownloadService,
   ],
   exports: [OrderDownloadService, SiteWorkflowRegistry],
@@ -35,11 +37,13 @@ export class OrderAutomationModule implements OnModuleInit {
     private readonly siteAWorkflow: SiteAWorkflow,
     private readonly siteBWorkflow: SiteBWorkflow,
     private readonly lcnWorkflow: LcnWorkflow,
+    private readonly kimsclubWorkflow: KimsclubWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this.siteAWorkflow);
     this.registry.register(this.siteBWorkflow);
     this.registry.register(this.lcnWorkflow);
+    this.registry.register(this.kimsclubWorkflow);
   }
 }

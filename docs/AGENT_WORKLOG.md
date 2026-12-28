@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-28 14:55 KST · [프로토타입] — 킴스클럽 로그인 후 구매오더조회까지 이동한다
+
+- 브랜치 `main`.
+- OrderAgent에 킴스클럽(`KIMSCLUB`) 사이트를 추가했다. `킴스클럽` 키워드가 있으면 EIS에 로그인한 뒤 헤더의 정보서비스, 사이드 메뉴의 발주정보, 구매오더조회 화면까지 이동한다.
+- 실제 메뉴에는 `발주정보조회`가 없어 `구매오더조회`(`/por/por010`)로 연결했다. 성공 시 브라우저는 유지하고, 실패 시에만 세션을 닫는다.
+- 계정 정보는 `.env`의 `KIMSCLUB_USERNAME`, `KIMSCLUB_PASSWORD`로만 읽고 소스와 커밋에는 넣지 않았다.
+- 변경 파일: `apps/agent/src/order-automation/**`, `apps/agent/src/agents/order.agent.ts`, `apps/agent/src/agents/order.agent.spec.ts`, `apps/agent/.env.example`, `apps/agent/README.md`, `apps/web/src/components/dashboard.tsx`, `README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint` 통과. 대시보드에서 킴스클럽 구매오더조회 이동과 브라우저 유지를 확인했다.
+- 남은 이슈: 킴스클럽 주문 파일 다운로드는 아직 없다.
+
 ## 2026-12-28 13:43 KST · [프로토타입] — OrderAgent에 멀티 사이트 주문 자동화를 붙인다
 
 - 브랜치 `main`.

@@ -23,6 +23,7 @@ const SAMPLE_QUERIES = [
   "SITE_A 주문 파일을 다운로드해줘",
   "거래처 B 주문 파일을 다운로드해줘",
   "LCN 로그인해줘",
+  "킴스클럽 구매오더조회 열어줘",
 ];
 
 const AGENT_LABELS: Record<AgentId, string> = {

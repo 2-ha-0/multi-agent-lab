@@ -30,6 +30,10 @@ export class OrderAgent extends BaseAgent {
     '거래처 b',
     'lcn',
     '롯데',
+    '킴스클럽',
+    '킴스 클럽',
+    'kimsclub',
+    'kims club',
   ];
 
   constructor(private readonly orderDownloadService: OrderDownloadService) {
@@ -65,7 +69,7 @@ export class OrderAgent extends BaseAgent {
   }
 
   private buildSiteSummary(
-    downloads: Array<{ success: boolean; fileName?: string }>,
+    downloads: Array<{ success: boolean; fileName?: string; siteCode: string }>,
     failedCount: number,
   ): string {
     if (failedCount > 0) {
@@ -74,6 +78,10 @@ export class OrderAgent extends BaseAgent {
 
     if (downloads.some((item) => item.fileName)) {
       return `주문 파일 ${downloads.length}건을 다운로드했습니다.`;
+    }
+
+    if (downloads.every((item) => item.siteCode === 'KIMSCLUB')) {
+      return '킴스클럽 구매오더조회 화면으로 이동했습니다.';
     }
 
     return `사이트 ${downloads.length}건에 로그인했습니다.`;

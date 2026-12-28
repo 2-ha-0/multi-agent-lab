@@ -10,6 +10,8 @@ describe('resolveSiteCodes', () => {
     ]);
     expect(resolveSiteCodes('LCN 로그인해줘')).toEqual(['LCN']);
     expect(resolveSiteCodes('롯데 사이트 로그인')).toEqual(['LCN']);
+    expect(resolveSiteCodes('킴스클럽 로그인해줘')).toEqual(['KIMSCLUB']);
+    expect(resolveSiteCodes('KIMS CLUB 로그인')).toEqual(['KIMSCLUB']);
   });
 
   it('returns an empty list when no site keyword is present', () => {

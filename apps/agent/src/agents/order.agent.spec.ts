@@ -38,4 +38,23 @@ describe('OrderAgent', () => {
     expect(result.data.action).toBe('download');
     expect(result.data.sites).toEqual(['SITE_A']);
   });
+
+  it('reports Kim\'s Club purchase order navigation', async () => {
+    const agent = new OrderAgent({
+      download: async () => [
+        {
+          siteCode: 'KIMSCLUB',
+          success: true,
+        },
+      ],
+    } as unknown as OrderDownloadService);
+
+    const result = await agent.execute({
+      requestId: 'req-kimsclub',
+      query: '킴스클럽 로그인해줘',
+    });
+
+    expect(result.status).toBe('success');
+    expect(result.summary).toBe('킴스클럽 구매오더조회 화면으로 이동했습니다.');
+  });
 });

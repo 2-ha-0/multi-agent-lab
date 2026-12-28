@@ -61,6 +61,13 @@ export class OrderDownloadService {
       );
     }
 
+    if (siteCode === 'KIMSCLUB') {
+      return (
+        this.configService.get<string>('KIMSCLUB_BASE_URL') ??
+        'https://eis.eland.co.kr'
+      );
+    }
+
     return this.mockSiteServer.baseUrl;
   }
 
@@ -89,6 +96,13 @@ export class OrderDownloadService {
         password,
         groupId,
         userId,
+      };
+    }
+
+    if (siteCode === 'KIMSCLUB') {
+      return {
+        username: this.configService.get<string>('KIMSCLUB_USERNAME') ?? '',
+        password: this.configService.get<string>('KIMSCLUB_PASSWORD') ?? '',
       };
     }
 

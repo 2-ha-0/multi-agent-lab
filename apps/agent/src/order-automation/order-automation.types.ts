@@ -1,4 +1,4 @@
-export const SITE_CODES = ['SITE_A', 'SITE_B', 'LCN'] as const;
+export const SITE_CODES = ['SITE_A', 'SITE_B', 'LCN', 'KIMSCLUB'] as const;
 
 export type SiteCode = (typeof SITE_CODES)[number];
 
