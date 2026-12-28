@@ -6,7 +6,11 @@ import { OrderAgent } from './order.agent.js';
 describe('AgentRegistry', () => {
   it('registers and finds matching agents', () => {
     const registry = new AgentRegistry();
-    registry.register(new OrderAgent());
+    registry.register(
+      new OrderAgent({
+        download: async () => [],
+      } as never),
+    );
     registry.register(new ForecastAgent());
     registry.register(new ExcelAgent());
 

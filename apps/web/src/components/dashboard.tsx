@@ -20,6 +20,9 @@ const SAMPLE_QUERIES = [
   "최근 주문 배송 상태를 알려줘",
   "다음 달 수요 예측을 보여줘",
   "주문 내역을 엑셀로 만들어줘",
+  "SITE_A 주문 파일을 다운로드해줘",
+  "거래처 B 주문 파일을 다운로드해줘",
+  "LCN 로그인해줘",
 ];
 
 const AGENT_LABELS: Record<AgentId, string> = {

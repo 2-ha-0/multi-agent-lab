@@ -1,12 +1,83 @@
 import { Injectable } from '@nestjs/common';
+import type { AgentRequest, AgentResponse } from '@multi-agent-lab/shared';
+import { OrderDownloadService } from '../order-automation/order-download.service.js';
+import { resolveSiteCodes } from '../order-automation/site-code.js';
 import { BaseAgent } from './base.agent.js';
 
 @Injectable()
 export class OrderAgent extends BaseAgent {
   readonly id = 'order' as const;
   readonly name = 'OrderAgent';
-  readonly description = '주문 조회, 생성, 배송 상태 확인을 담당합니다.';
-  readonly keywords = ['주문', 'order', '배송', 'shipping', '재고', '구매', '발주'];
+  readonly description =
+    '거래처 사이트 주문 파일 다운로드와 주문 조회를 담당합니다.';
+  readonly keywords = [
+    '주문',
+    'order',
+    '배송',
+    'shipping',
+    '재고',
+    '구매',
+    '발주',
+    'site_a',
+    'site-a',
+    'site a',
+    'site_b',
+    'site-b',
+    'site b',
+    '거래처a',
+    '거래처 a',
+    '거래처b',
+    '거래처 b',
+    'lcn',
+    '롯데',
+  ];
+
+  constructor(private readonly orderDownloadService: OrderDownloadService) {
+    super();
+  }
+
+  override async execute(request: AgentRequest): Promise<AgentResponse> {
+    const siteCodes = resolveSiteCodes(request.query);
+
+    if (siteCodes.length === 0) {
+      return super.execute(request);
+    }
+
+    const downloads = await this.orderDownloadService.download(
+      request,
+      siteCodes,
+    );
+    const failedCount = downloads.filter((item) => !item.success).length;
+
+    return {
+      requestId: request.requestId,
+      agentId: this.id,
+      agentName: this.name,
+      status: failedCount > 0 ? 'failed' : 'success',
+      summary: this.buildSiteSummary(downloads, failedCount),
+      data: {
+        action: downloads.some((item) => item.fileName) ? 'download' : 'login',
+        sites: siteCodes,
+        downloads,
+      },
+      executedAt: new Date().toISOString(),
+    };
+  }
+
+  private buildSiteSummary(
+    downloads: Array<{ success: boolean; fileName?: string }>,
+    failedCount: number,
+  ): string {
+    if (failedCount > 0) {
+      return `사이트 작업 중 ${failedCount}건이 실패했습니다.`;
+    }
+
+    if (downloads.some((item) => item.fileName)) {
+      return `주문 파일 ${downloads.length}건을 다운로드했습니다.`;
+    }
+
+    return `사이트 ${downloads.length}건에 로그인했습니다.`;
+  }
 
   protected buildSummary(query: string): string {
     return `주문 업무를 처리했습니다. 요청: ${query}`;

@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-28 13:43 KST · [프로토타입] — OrderAgent에 멀티 사이트 주문 자동화를 붙인다
+
+- 브랜치 `main`.
+- OrderAgent가 `SITE_A`, `SITE_B`, `거래처 A/B`, `LCN`, `롯데` 키워드를 받으면 Playwright로 사이트 작업을 수행하게 했다. SITE_A/B는 로컬 Mock 사이트에서 주문 파일을 다운로드하고, LCN은 실제 로그인만 수행한다.
+- LCN 로그인 성공 시 브라우저를 유지하고, 실패 시에만 세션을 닫는다. 로그인 응답 본문을 페이지 이동 이후에도 읽지 못하면 메인 URL로 성공을 판단한다.
+- LCN 계정 정보는 `.env`의 `LCN_GROUP_ID`, `LCN_USER_ID`, `LCN_PASSWORD`로만 읽고 소스와 커밋에는 넣지 않았다.
+- 변경 파일: `apps/agent/src/order-automation/**`, `apps/agent/src/agents/**`, `apps/agent/src/supervisor/*.spec.ts`, `apps/agent/package.json`, `apps/agent/.env.example`, `apps/agent/README.md`, `apps/web/src/components/dashboard.tsx`, `README.md`, `.gitignore`, `pnpm-lock.yaml`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint` 통과. 대시보드에서 SITE_A/B 다운로드와 LCN 로그인 후 브라우저 유지를 확인했다.
+- 남은 이슈: LCN 2차 인증과 주문 파일 다운로드는 아직 없다. 로그인 성공 세션은 에이전트 프로세스가 살아있는 동안 유지된다.
+
 ## 2026-12-28 11:42 KST · [프로토타입] — Agent 서버에 LLM 설정을 추가한다
 
 - 브랜치 `main`.
