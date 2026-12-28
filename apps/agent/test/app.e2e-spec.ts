@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
+import { PrismaService } from './../src/prisma/prisma.service.js';
 
 describe('Agent server (e2e)', () => {
   let app: INestApplication<App>;
@@ -11,7 +12,13 @@ describe('Agent server (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        $connect: async () => undefined,
+        $disconnect: async () => undefined,
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     configureApp(app);

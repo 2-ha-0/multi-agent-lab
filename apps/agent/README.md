@@ -3,8 +3,11 @@
 LangGraph 기반 Supervisor Workflow, Agent Registry, Worker Agent를 담당하는 NestJS 서버입니다.
 
 ```bash
+pnpm --filter agent prisma:migrate
 pnpm --filter agent start:dev
 ```
+
+PostgreSQL은 로컬에 설치된 서버를 사용합니다. `.env`의 `DATABASE_URL`을 `postgresql://postgres:비밀번호@localhost:5432/multi_agent_lab?schema=public`로 맞추고, 데이터베이스 `multi_agent_lab`을 미리 만들어 두면 됩니다. 스키마는 `prisma/schema.prisma`에 있습니다.
 
 - Health: `GET http://localhost:3002/health`
 - Agents: `GET http://localhost:3002/agents`

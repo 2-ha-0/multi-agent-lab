@@ -19,6 +19,9 @@ coverage
 apps/agent/downloads
 apps/agent/test-results
 
+# prisma
+apps/agent/src/generated
+
 # logs
 *.log
 npm-debug.log*

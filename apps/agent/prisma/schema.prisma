@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LocatorAction {
+  fill
+  click
+  check
+  select
+  wait
+}
+
+enum LocatorStrategy {
+  css
+  role
+  text
+  xpath
+  testid
+  label
+  placeholder
+}
+
+enum LocatorStatus {
+  pending
+  active
+  broken
+  healing
+}
+
+enum LocatorAltSource {
+  seed
+  fallback
+  healed
+}
+
+enum LocatorAltStatus {
+  pending
+  active
+  rejected
+  promoted
+}
+
+enum LocatorEventType {
+  success
+  miss
+  healed
+  rejected
+}
+
+enum LocatorChangeType {
+  created
+  updated
+  promoted
+  rolled_back
+  rejected
+}
+
+enum LocatorChangeSource {
+  seed
+  manual
+  heal
+  rollback
+}
+
+model AutomationLocator {
+  id              String         @id @default(uuid()) @db.Uuid
+  siteCode        String         @map("site_code") @db.VarChar(32)
+  pageKey         String         @map("page_key") @db.VarChar(64)
+  locatorKey      String         @map("locator_key") @db.VarChar(128)
+  action          LocatorAction
+  strategy        LocatorStrategy
+  selector        String
+  roleName        String?        @map("role_name") @db.VarChar(128)
+  exactMatch      Boolean        @default(true) @map("exact_match")
+  hasText         String?        @map("has_text") @db.VarChar(256)
+  filterSelector  String?        @map("filter_selector")
+  nthIndex        Int?           @map("nth_index")
+  timeoutMs       Int            @default(10000) @map("timeout_ms")
+  fingerprintJson Json?          @map("fingerprint_json")
+  status          LocatorStatus  @default(pending)
+  version         Int            @default(1)
+  successCount    Int            @default(0) @map("success_count")
+  failCount       Int            @default(0) @map("fail_count")
+  lastSuccessAt   DateTime?      @map("last_success_at") @db.Timestamptz
+  lastFailAt      DateTime?      @map("last_fail_at") @db.Timestamptz
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  alts    AutomationLocatorAlt[]
+  events  AutomationLocatorEvent[]
+  history AutomationLocatorHistory[]
+
+  @@unique([siteCode, locatorKey])
+  @@index([siteCode, pageKey, status])
+  @@map("automation_locator")
+}
+
+model AutomationLocatorAlt {
+  id             String           @id @default(uuid()) @db.Uuid
+  locatorId      String           @map("locator_id") @db.Uuid
+  priority       Int
+  strategy       LocatorStrategy
+  selector       String
+  roleName       String?          @map("role_name") @db.VarChar(128)
+  exactMatch     Boolean          @default(true) @map("exact_match")
+  hasText        String?          @map("has_text") @db.VarChar(256)
+  filterSelector String?          @map("filter_selector")
+  nthIndex       Int?             @map("nth_index")
+  source         LocatorAltSource
+  status         LocatorAltStatus @default(pending)
+  confidence     Decimal?         @db.Decimal(4, 3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  locator AutomationLocator          @relation(fields: [locatorId], references: [id], onDelete: Cascade)
+  history AutomationLocatorHistory[]
+
+  @@unique([locatorId, priority])
+  @@index([locatorId, status, priority])
+  @@map("automation_locator_alt")
+}
+
+model AutomationLocatorEvent {
+  id                String           @id @default(uuid()) @db.Uuid
+  locatorId         String           @map("locator_id") @db.Uuid
+  requestId         String?          @map("request_id") @db.VarChar(64)
+  eventType         LocatorEventType @map("event_type")
+  usedStrategy      LocatorStrategy? @map("used_strategy")
+  usedSelector      String?          @map("used_selector")
+  pageUrl           String?          @map("page_url")
+  screenshotPath    String?          @map("screenshot_path")
+  errorMessage      String?          @map("error_message")
+  candidateSelector String?          @map("candidate_selector")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  locator AutomationLocator @relation(fields: [locatorId], references: [id], onDelete: Cascade)
+
+  @@index([locatorId, createdAt(sort: Desc)])
+  @@index([requestId])
+  @@map("automation_locator_event")
+}
+
+model AutomationLocatorHistory {
+  id                   String              @id @default(uuid()) @db.Uuid
+  locatorId            String              @map("locator_id") @db.Uuid
+  altId                String?             @map("alt_id") @db.Uuid
+  version              Int
+  changeType           LocatorChangeType   @map("change_type")
+  beforeStrategy       LocatorStrategy?    @map("before_strategy")
+  beforeSelector       String?             @map("before_selector")
+  beforeRoleName       String?             @map("before_role_name") @db.VarChar(128)
+  beforeExactMatch     Boolean?            @map("before_exact_match")
+  beforeHasText        String?             @map("before_has_text") @db.VarChar(256)
+  beforeFilterSelector String?             @map("before_filter_selector")
+  beforeNthIndex       Int?                @map("before_nth_index")
+  afterStrategy        LocatorStrategy?    @map("after_strategy")
+  afterSelector        String?             @map("after_selector")
+  afterRoleName        String?             @map("after_role_name") @db.VarChar(128)
+  afterExactMatch      Boolean?            @map("after_exact_match")
+  afterHasText         String?             @map("after_has_text") @db.VarChar(256)
+  afterFilterSelector  String?             @map("after_filter_selector")
+  afterNthIndex        Int?                @map("after_nth_index")
+  changeSource         LocatorChangeSource @map("change_source")
+  reason               String?
+  requestId            String?             @map("request_id") @db.VarChar(64)
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  locator AutomationLocator     @relation(fields: [locatorId], references: [id], onDelete: Cascade)
+  alt     AutomationLocatorAlt? @relation(fields: [altId], references: [id], onDelete: SetNull)
+
+  @@index([locatorId, version(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("automation_locator_history")
+}

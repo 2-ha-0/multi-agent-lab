@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-28 17:31 KST · [프로토타입] — Agent 서버에 PostgreSQL과 Prisma 스키마를 붙인다
+
+- 브랜치 `main`.
+- Agent 서버에 Prisma 7과 PostgreSQL 연결을 추가했다. 로케이터 현재값, 대체 로케이터, 실행 이력, 변경 이력을 `automation_locator`, `automation_locator_alt`, `automation_locator_event`, `automation_locator_history`에 저장할 수 있게 스키마와 초기 마이그레이션을 작성했다.
+- 로컬 PostgreSQL을 전제로 `DATABASE_URL`만 사용한다. Prisma 로컬 DB, `SHADOW_DATABASE_URL`, Docker Compose 설정은 넣지 않았다.
+- 변경 파일: `apps/agent/prisma/**`, `apps/agent/prisma.config.ts`, `apps/agent/src/prisma/**`, `apps/agent/src/app.module.ts`, `apps/agent/src/main.ts`, `apps/agent/package.json`, `apps/agent/.env.example`, `apps/agent/.oxlintrc.json`, `apps/agent/README.md`, `apps/agent/test/app.e2e-spec.ts`, `.env.example`, `.gitignore`, `README.md`, `pnpm-lock.yaml`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint` 통과. 초기 마이그레이션 SQL이 설계한 4개 테이블을 만드는지 확인했다.
+- 남은 이슈: 셀프힐링 조회·복구 로직과 로케이터 시드는 아직 없다. 로컬 PostgreSQL에 `multi_agent_lab` DB와 마이그레이션 적용이 필요하다.
+
 ## 2026-12-28 15:51 KST · [프로토타입] — 킴스클럽 구매오더를 엑셀로 저장한다
 
 - 브랜치 `main`.

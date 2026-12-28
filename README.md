@@ -51,6 +51,7 @@ multi-agent-lab/
 pnpm install
 pnpm build:shared
 pnpm --filter agent exec playwright install chromium
+pnpm --filter agent prisma:migrate
 ```
 
 환경변수는 각 앱의 `.env.example`을 참고하면 됩니다. 로컬 실행용 `.env` / `.env.local`은 기본값으로 맞춰 두었습니다.
@@ -59,7 +60,7 @@ pnpm --filter agent exec playwright install chromium
 | --- | --- | --- |
 | web | 3000 | `NEXT_PUBLIC_API_URL=http://localhost:3001` |
 | api | 3001 | `AGENT_SERVER_URL=http://localhost:3002` |
-| agent | 3002 | `PORT=3002`, `LLM_BASE_URL=http://192.168.14.248:12001/v1`, `LLM_MODEL=Qwen/Qwen3.5-35B-A3B-FP8` |
+| agent | 3002 | `PORT=3002`, `DATABASE_URL`, `LLM_BASE_URL=http://192.168.14.248:12001/v1`, `LLM_MODEL=Qwen/Qwen3.5-35B-A3B-FP8` |
 
 ## 실행
 
