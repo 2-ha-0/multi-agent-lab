@@ -9,3 +9,5 @@ pnpm --filter agent start:dev
 - Health: `GET http://localhost:3002/health`
 - Agents: `GET http://localhost:3002/agents`
 - Execute: `POST http://localhost:3002/supervisor/execute`
+
+LLM 설정은 `.env`의 `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`로 읽습니다. 기본값은 OpenAI 호환 서버 `http://192.168.14.248:12001/v1`와 모델 `Qwen/Qwen3.5-35B-A3B-FP8`입니다.

@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-28 11:42 KST · [프로토타입] — Agent 서버에 LLM 설정을 추가한다
+
+- 브랜치 `main`.
+- Agent 서버가 `.env`의 `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`를 읽어 `llm` 설정으로 로드하게 했다. 모델은 `Qwen/Qwen3.5-35B-A3B-FP8`이다.
+- 설정 서비스와 모듈은 두지 않고 `llm.config.ts`와 ConfigModule 로딩만 남겼다. Worker Agent와 키워드 라우팅은 아직 LLM을 호출하지 않는다.
+- 변경 파일: `apps/agent/src/config/**`, `apps/agent/src/app.module.ts`, `apps/agent/.env.example`, `apps/agent/README.md`, `.env.example`, `README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint`, `test:e2e` 통과.
+- 남은 이슈: 실제 LLM 호출은 아직 연결하지 않았다.
+
 ## 2026-12-24 14:23 KST · [프로토타입] — 원격 초기 커밋과 로컬 히스토리를 합친다
 
 - 브랜치 `main`.

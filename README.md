@@ -58,7 +58,7 @@ pnpm build:shared
 | --- | --- | --- |
 | web | 3000 | `NEXT_PUBLIC_API_URL=http://localhost:3001` |
 | api | 3001 | `AGENT_SERVER_URL=http://localhost:3002` |
-| agent | 3002 | `PORT=3002` |
+| agent | 3002 | `PORT=3002`, `LLM_BASE_URL=http://192.168.14.248:12001/v1`, `LLM_MODEL=Qwen/Qwen3.5-35B-A3B-FP8` |
 
 ## 실행
 
