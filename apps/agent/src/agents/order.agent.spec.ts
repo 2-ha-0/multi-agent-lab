@@ -39,12 +39,13 @@ describe('OrderAgent', () => {
     expect(result.data.sites).toEqual(['SITE_A']);
   });
 
-  it('reports Kim\'s Club purchase order navigation', async () => {
+  it('reports Kim\'s Club purchase order excel download', async () => {
     const agent = new OrderAgent({
       download: async () => [
         {
           siteCode: 'KIMSCLUB',
           success: true,
+          fileName: 'kimsclub-purchase-orders.xlsx',
         },
       ],
     } as unknown as OrderDownloadService);
@@ -55,6 +56,9 @@ describe('OrderAgent', () => {
     });
 
     expect(result.status).toBe('success');
-    expect(result.summary).toBe('킴스클럽 구매오더조회 화면으로 이동했습니다.');
+    expect(result.summary).toBe(
+      '킴스클럽 구매오더 엑셀 파일을 다운로드했습니다. kimsclub-purchase-orders.xlsx',
+    );
+    expect(result.data.action).toBe('download');
   });
 });

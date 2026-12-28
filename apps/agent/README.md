@@ -12,4 +12,4 @@ pnpm --filter agent start:dev
 
 LLM 설정은 `.env`의 `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`로 읽습니다. 기본값은 OpenAI 호환 서버 `http://192.168.14.248:12001/v1`와 모델 `Qwen/Qwen3.5-35B-A3B-FP8`입니다.
 
-주문 파일 다운로드는 `SITE_A`, `SITE_B`, `거래처 A/B` 키워드가 있을 때 Playwright로 Mock 사이트에 로그인합니다. `LCN`은 실제 사이트 로그인만 수행하고, `킴스클럽`은 로그인 후 정보서비스의 구매오더조회 화면까지 이동합니다. 최초 실행 전 `pnpm --filter agent exec playwright install chromium`이 필요합니다.
+주문 파일 다운로드는 `SITE_A`, `SITE_B`, `거래처 A/B` 키워드가 있을 때 Playwright로 Mock 사이트에 로그인합니다. `LCN`은 실제 사이트 로그인만 수행하고, `킴스클럽`은 로그인 후 구매오더조회에서 납품요청일 기준으로 조회한 뒤 결과 행을 선택하고 EXCEL을 저장합니다. 작업 과정을 보려면 `.env`의 `PLAYWRIGHT_HEADLESS=false`로 실행합니다. 최초 실행 전 `pnpm --filter agent exec playwright install chromium`이 필요합니다.

@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-28 15:51 KST · [프로토타입] — 킴스클럽 구매오더를 엑셀로 저장한다
+
+- 브랜치 `main`.
+- 킴스클럽 구매오더조회에서 납품요청일 `2026-11-04`~`2026-11-06`으로 조회하고, 결과 행을 선택한 뒤 EXCEL을 저장한다.
+- Playwright가 받는 임시 파일은 확장자가 없을 수 있어, 사이트 파일명에 확장자가 있으면 그대로 쓰고 없으면 `kimsclub-purchase-orders.xlsx`로 저장한다. 저장한 xlsx는 사용자 `Downloads` 폴더에도 복사한다.
+- `PLAYWRIGHT_HEADLESS=false`이면 브라우저를 최대화하고 앞으로 가져와 작업 과정을 볼 수 있게 했다.
+- 변경 파일: `apps/agent/src/order-automation/**`, `apps/agent/src/agents/order.agent.ts`, `apps/agent/src/agents/order.agent.spec.ts`, `apps/agent/README.md`, `apps/web/src/components/dashboard.tsx`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint` 통과. 대시보드에서 킴스클럽 구매오더 다운로드를 실행했고, `Downloads\구매오더조회.xlsx`가 열리는 엑셀 파일인지 확인했다.
+- 남은 이슈: Chrome 다운로드 목록에는 Playwright 임시 파일명이 확장자 없이 보일 수 있다. 로그인 성공 세션은 에이전트 프로세스가 살아있는 동안 유지된다.
+
 ## 2026-12-28 14:55 KST · [프로토타입] — 킴스클럽 로그인 후 구매오더조회까지 이동한다
 
 - 브랜치 `main`.

@@ -14,9 +14,16 @@ export class BrowserSessionService {
   constructor(private readonly browserService: BrowserService) {}
 
   async create(): Promise<BrowserSession> {
+    const headless = process.env.PLAYWRIGHT_HEADLESS !== 'false';
     const browser = await this.browserService.launch();
-    const context = await browser.newContext({ acceptDownloads: true });
+    const context = await browser.newContext({
+      acceptDownloads: true,
+      viewport: headless ? undefined : null,
+    });
     const page = await context.newPage();
+    if (!headless) {
+      await page.bringToFront();
+    }
 
     return {
       browser,

@@ -76,12 +76,19 @@ export class OrderAgent extends BaseAgent {
       return `사이트 작업 중 ${failedCount}건이 실패했습니다.`;
     }
 
+    if (
+      downloads.every((item) => item.siteCode === 'KIMSCLUB') &&
+      downloads.some((item) => item.fileName)
+    ) {
+      return `킴스클럽 구매오더 엑셀 파일을 다운로드했습니다. ${downloads[0]?.fileName}`;
+    }
+
     if (downloads.some((item) => item.fileName)) {
       return `주문 파일 ${downloads.length}건을 다운로드했습니다.`;
     }
 
     if (downloads.every((item) => item.siteCode === 'KIMSCLUB')) {
-      return '킴스클럽 구매오더조회 화면으로 이동했습니다.';
+      return '킴스클럽 구매오더를 조회하고 EXCEL을 선택했습니다.';
     }
 
     return `사이트 ${downloads.length}건에 로그인했습니다.`;
