@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-28 22:18 KST · [프로토타입] — 셀프힐링 테스트용 목업 로그인 사이트를 추가한다
+
+- 브랜치 `main`.
+- Web에 셀프힐링 테스트용 목업 사이트를 추가했다. 기존 로케이터 로그인(`/mock/login`), ID만 바뀐 로그인(`/mock/login-broken`), 레이아웃과 문구까지 바뀐 리뉴얼 로그인(`/mock/login-renewed`)을 분리했다.
+- 로그인 성공 시 `/mock/home`으로 이동하고, 실패 시 해당 로그인 화면에 오류를 표시한다. 테스트 계정은 `demo` / `demo-mock`이다.
+- 관리자 대시보드 헤더에 기존 로케이터, 깨진 로케이터, 리뉴얼 목업으로 이동하는 버튼을 추가했다.
+- 변경 파일: `apps/web/src/app/mock/**`, `apps/web/src/components/mock-login-screen.tsx`, `apps/web/src/components/mock-renewed-login-screen.tsx`, `apps/web/src/components/dashboard.tsx`, `apps/web/src/lib/mock-site.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter web lint`, `pnpm --filter web build` 통과. 브라우저에서 세 로그인 화면 이동, 실패/성공 로그인, 로그아웃을 확인했다.
+- 남은 이슈: Agent 셀프힐링 로직은 아직 이 목업 사이트에 연결하지 않았다.
+
 ## 2026-12-28 17:31 KST · [프로토타입] — Agent 서버에 PostgreSQL과 Prisma 스키마를 붙인다
 
 - 브랜치 `main`.

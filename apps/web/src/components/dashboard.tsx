@@ -8,6 +8,7 @@ import type {
   HealthStatus,
   SupervisorResponse,
 } from "@multi-agent-lab/shared";
+import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   executeRequest,
@@ -137,7 +138,29 @@ export function Dashboard() {
               키워드를 기준으로 Agent를 선택한 뒤 결과를 취합합니다.
             </p>
           </div>
-          <HealthBadge health={health} />
+          <div className="flex flex-col items-end gap-3">
+            <HealthBadge health={health} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Link
+                href="/mock/login"
+                className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                기존 로케이터
+              </Link>
+              <Link
+                href="/mock/login-broken"
+                className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                깨진 로케이터
+              </Link>
+              <Link
+                href="/mock/login-renewed"
+                className="rounded-xl border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                리뉴얼 목업
+              </Link>
+            </div>
+          </div>
         </div>
       </header>
 
