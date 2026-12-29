@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-29 10:20 KST · [프로토타입] — SITE_A를 기본 목업 로그인 사이트에 연결한다
+
+- 브랜치 `main`.
+- OrderAgent의 `SITE_A`가 Web 기본 목업 사이트(`SITE_A_BASE_URL`, 기본값 `http://localhost:3000`) `/mock/login`에 로그인하게 했다. 깨진 로케이터·리뉴얼 화면은 사용하지 않는다.
+- 기본 로케이터 `#username`, `#password`, `#login-button`으로 로그인하고 `/mock/home`의 `#login-success`를 확인한다. 로그인 성공 후 브라우저는 닫지 않는다.
+- SITE_A 계정 기본값을 목업 계정 `demo` / `demo-mock`으로 맞췄다. SITE_B는 Agent 내부 Mock 다운로드 흐름을 유지한다.
+- 변경 파일: `apps/agent/src/order-automation/workflows/site-a.workflow.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.spec.ts`, `apps/agent/src/order-automation/order-download.service.ts`, `apps/agent/src/order-automation/order-download.integration.spec.ts`, `apps/agent/src/agents/order.agent.spec.ts`, `apps/agent/.env.example`, `apps/agent/README.md`, `apps/web/src/components/dashboard.tsx`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint`와 `pnpm --filter web lint`, `build` 통과. 대시보드에서 `SITE_A 로그인해줘`를 실행해 로그인 성공을 확인했다.
+- 남은 이슈: 셀프힐링 로직은 아직 이 목업 사이트에 연결하지 않았다.
+
 ## 2026-12-28 22:18 KST · [프로토타입] — 셀프힐링 테스트용 목업 로그인 사이트를 추가한다
 
 - 브랜치 `main`.

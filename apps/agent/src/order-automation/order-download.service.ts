@@ -55,6 +55,13 @@ export class OrderDownloadService {
   }
 
   private getBaseUrl(siteCode: SiteCode): string {
+    if (siteCode === 'SITE_A') {
+      return (
+        this.configService.get<string>('SITE_A_BASE_URL') ??
+        'http://localhost:3000'
+      );
+    }
+
     if (siteCode === 'LCN') {
       return (
         this.configService.get<string>('LCN_BASE_URL') ?? 'https://www.lcn.co.kr'
@@ -82,7 +89,7 @@ export class OrderDownloadService {
         username:
           this.configService.get<string>('SITE_A_USERNAME') ?? 'demo',
         password:
-          this.configService.get<string>('SITE_A_PASSWORD') ?? 'demo-a',
+          this.configService.get<string>('SITE_A_PASSWORD') ?? 'demo-mock',
       };
     }
 

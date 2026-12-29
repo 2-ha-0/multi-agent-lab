@@ -22,20 +22,41 @@ describe('OrderAgent', () => {
     const agent = new OrderAgent({
       download: async () => [
         {
-          siteCode: 'SITE_A',
+          siteCode: 'SITE_B',
           success: true,
-          fileName: 'site-a-orders.xlsx',
+          fileName: 'site-b-orders.csv',
         },
       ],
     } as unknown as OrderDownloadService);
 
     const result = await agent.execute({
       requestId: 'req-2',
-      query: 'SITE_A 주문 파일을 다운로드해줘',
+      query: 'SITE_B 주문 파일을 다운로드해줘',
     });
 
     expect(result.status).toBe('success');
     expect(result.data.action).toBe('download');
+    expect(result.data.sites).toEqual(['SITE_B']);
+  });
+
+  it('reports SITE_A mock site login', async () => {
+    const agent = new OrderAgent({
+      download: async () => [
+        {
+          siteCode: 'SITE_A',
+          success: true,
+        },
+      ],
+    } as unknown as OrderDownloadService);
+
+    const result = await agent.execute({
+      requestId: 'req-site-a-login',
+      query: 'SITE_A 로그인해줘',
+    });
+
+    expect(result.status).toBe('success');
+    expect(result.summary).toBe('사이트 1건에 로그인했습니다.');
+    expect(result.data.action).toBe('login');
     expect(result.data.sites).toEqual(['SITE_A']);
   });
 
