@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { createPrismaPgAdapter } from '../src/prisma/prisma-adapter.js';
 
 const SITE_A_LOCATORS = [
   {
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL이 없습니다.');
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = createPrismaPgAdapter(connectionString);
   const prisma = new PrismaClient({ adapter });
 
   try {

@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-29 16:16 KST · [프로토타입] — Prisma가 DATABASE_URL의 schema를 사용하게 한다
+
+- 브랜치 `feat/self-healing`.
+- `PrismaPg`가 연결 문자열만 받아 기본 스키마 `public`을 조회하던 문제를 고쳤다. `DATABASE_URL`의 `schema` 쿼리를 읽어 seed와 Agent 서버가 같은 PostgreSQL 스키마를 쓰게 했다.
+- `postgres` 데이터베이스의 `multi_agent_lab` 스키마에서도 `prisma:seed`가 `automation_locator`에 접근할 수 있다.
+- 변경 파일: `apps/agent/src/prisma/prisma-adapter.ts`, `apps/agent/src/prisma/prisma-adapter.spec.ts`, `apps/agent/src/prisma/prisma.service.ts`, `apps/agent/prisma/seed.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent prisma:seed` 성공. SITE_A 로케이터 5건이 `multi_agent_lab` 스키마에 저장됐다. `prisma-adapter` 단위 테스트, `lint`, `build` 통과.
+- 남은 이슈: 셀프힐링 복구 로직은 아직 없다.
+
 ## 2026-12-29 14:43 KST · [프로토타입] — SITE_A 로그인 로케이터를 DB seed에서 읽는다
 
 - 브랜치 `feat/self-healing`.
