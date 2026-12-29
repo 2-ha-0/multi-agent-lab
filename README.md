@@ -52,6 +52,7 @@ pnpm install
 pnpm build:shared
 pnpm --filter agent exec playwright install chromium
 pnpm --filter agent prisma:migrate
+pnpm --filter agent prisma:seed
 ```
 
 환경변수는 각 앱의 `.env.example`을 참고하면 됩니다. 로컬 실행용 `.env` / `.env.local`은 기본값으로 맞춰 두었습니다.

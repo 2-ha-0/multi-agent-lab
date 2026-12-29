@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OrderAutomationModule } from './order-automation.module.js';
 import { OrderDownloadService } from './order-download.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('OrderDownloadService integration', () => {
   it('logs into the SITE_B mock site and downloads the order file with Playwright', async () => {
@@ -18,7 +19,13 @@ describe('OrderDownloadService integration', () => {
         }),
         OrderAutomationModule,
       ],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        $connect: async () => undefined,
+        $disconnect: async () => undefined,
+      })
+      .compile();
 
     await moduleRef.init();
 

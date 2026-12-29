@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-29 14:43 KST · [프로토타입] — SITE_A 로그인 로케이터를 DB seed에서 읽는다
+
+- 브랜치 `feat/self-healing`.
+- SITE_A 로그인 플로우의 로케이터를 `prisma/seed.ts`로 `automation_locator`에 넣도록 했다. 대상은 `login.username`, `login.password`, `login.submit`, `login.error`, `home.success`이다.
+- SITE_A 워크플로는 하드코딩된 CSS 대신 `site_code + locator_key`로 DB의 `active` 로케이터를 조회해 Playwright에 사용한다.
+- 변경 파일: `apps/agent/prisma/seed.ts`, `apps/agent/prisma.config.ts`, `apps/agent/package.json`, `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.spec.ts`, `apps/agent/src/order-automation/order-automation.module.ts`, `apps/agent/src/order-automation/order-download.integration.spec.ts`, `apps/agent/README.md`, `README.md`, `pnpm-lock.yaml`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent build`, `test`, `lint`, `test:e2e` 통과. 로컬 PostgreSQL이 기동되지 않아 seed 적용과 실제 SITE_A 로그인 성공은 확인하지 못했다.
+- 남은 이슈: PostgreSQL 기동 후 `prisma:migrate`, `prisma:seed`를 적용해야 SITE_A 로그인이 동작한다. 셀프힐링 복구 로직은 아직 없다.
+
 ## 2026-12-29 10:20 KST · [프로토타입] — SITE_A를 기본 목업 로그인 사이트에 연결한다
 
 - 브랜치 `main`.
