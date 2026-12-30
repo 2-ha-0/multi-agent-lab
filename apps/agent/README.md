@@ -8,7 +8,7 @@ pnpm --filter agent prisma:seed
 pnpm --filter agent start:dev
 ```
 
-PostgreSQL은 로컬에 설치된 서버를 사용합니다. `.env`의 `DATABASE_URL`을 `postgresql://postgres:비밀번호@localhost:5432/multi_agent_lab?schema=public`로 맞추고, 데이터베이스 `multi_agent_lab`을 미리 만들어 두면 됩니다. 스키마는 `prisma/schema.prisma`에 있습니다. SITE_A 로그인 로케이터는 `prisma db seed`로 `automation_locator`에 넣습니다.
+PostgreSQL은 로컬에 설치된 서버를 사용합니다. `.env`의 `DATABASE_URL`을 `postgresql://postgres:비밀번호@localhost:5432/multi_agent_lab?schema=public`로 맞추고, 데이터베이스 `multi_agent_lab`을 미리 만들어 두면 됩니다. 스키마는 `prisma/schema.prisma`에 있습니다. SITE_A 로그인 로케이터는 `prisma db seed`로 `automation_locator`에, 미리 정의된 대체 로케이터는 `automation_locator_alt`에 넣습니다.
 
 - Health: `GET http://localhost:3002/health`
 - Agents: `GET http://localhost:3002/agents`

@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-30 09:36 KST · [프로토타입] — SITE_A 대체 로케이터를 seed에 넣는다
+
+- 브랜치 `feat/self-healing`.
+- SITE_A 로그인 플로우의 미리 정의된 대체 로케이터를 `prisma/seed.ts`로 `automation_locator_alt`에 넣도록 했다. 대상은 `login.username`, `login.password`, `login.submit`, `login.error`, `home.success`이며, ID만 바뀐 화면용 `testid`/`label`/`placeholder`, 깨진 로케이터 화면 ID, 리뉴얼 화면 로케이터를 우선순위와 함께 저장한다.
+- seed는 `locator_id + priority` 기준으로 upsert하고, 대체 로케이터는 `source=seed`, `status=active`로 둔다.
+- 변경 파일: `apps/agent/prisma/seed.ts`, `apps/agent/README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent prisma:seed`를 두 번 적용해 SITE_A 대체 로케이터 28건이 `multi_agent_lab` 스키마에 저장되는 것을 확인했다. `pnpm --filter agent lint`, `build`, `test` 통과.
+- 남은 이슈: SITE_A 워크플로는 아직 기본 CSS 로케이터만 사용한다. 대체 로케이터를 읽어 복구하는 셀프힐링 로직은 아직 없다.
+
 ## 2026-12-29 16:16 KST · [프로토타입] — Prisma가 DATABASE_URL의 schema를 사용하게 한다
 
 - 브랜치 `feat/self-healing`.
