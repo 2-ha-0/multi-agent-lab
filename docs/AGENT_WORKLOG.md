@@ -1,5 +1,13 @@
 # 작업 기록
 
+## 2026-12-30 18:47 KST · [프로토타입] — Prisma 스킬 생성 파일을 Git에서 제외한다
+
+- 브랜치 `feat/self-healing`.
+- `prisma skills sync`로 생긴 `apps/agent/.agents/`, `.claude/`, `.windsurf/`, `skills-lock.json`을 `.gitignore`에 넣었다. 앱 실행과 무관한 로컬 AI 문서라 커밋하지 않는다.
+- 변경 파일: `.gitignore`, `docs/AGENT_WORKLOG.md`.
+- 검증: `git status`에서 해당 스킬 경로가 더 이상 untracked로 보이지 않는 것을 확인했다.
+- 남은 이슈: 없음.
+
 ## 2026-12-30 18:10 KST · [프로토타입] — 대체 로케이터 승격과 AI 제안을 추가한다
 
 - 브랜치 `feat/self-healing`.

@@ -21,6 +21,10 @@ apps/agent/test-results
 
 # prisma
 apps/agent/src/generated
+apps/agent/.agents/
+apps/agent/.claude/
+apps/agent/.windsurf/
+apps/agent/skills-lock.json
 
 # logs
 *.log
