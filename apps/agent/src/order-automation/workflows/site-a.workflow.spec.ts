@@ -54,6 +54,7 @@ function createLocatorService(
   fill: ReturnType<typeof vi.fn>;
   click: ReturnType<typeof vi.fn>;
   waitFor: ReturnType<typeof vi.fn>;
+  promoteUsed: ReturnType<typeof vi.fn>;
 } {
   const locators = new Map(
     Object.entries(selectors).map(([locatorKey, selector]) => [
@@ -75,18 +76,21 @@ function createLocatorService(
   const click = vi.fn();
   const waitFor = vi.fn();
   const isVisible = vi.fn(async () => false);
+  const promoteUsed = vi.fn();
 
   return {
     getActiveMap,
     fill,
     click,
     waitFor,
+    promoteUsed,
     locatorService: {
       getActiveMap,
       fill,
       click,
       waitFor,
       isVisible,
+      promoteUsed,
     } as unknown as LocatorService,
   };
 }
@@ -121,14 +125,14 @@ describe('SiteAWorkflow', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('logs into the renewed mock site with DB locators and keeps the browser open', async () => {
+  it('logs into the basic mock site with DB locators and keeps the browser open', async () => {
     const close = vi.fn();
     const page = {
       goto: vi.fn(),
-      url: vi.fn(() => 'http://localhost:3000/mock/login-renewed'),
+      url: vi.fn(() => 'http://localhost:3000/mock/login'),
       waitForURL: vi.fn(),
     };
-    const { locatorService, getActiveMap, fill, click, waitFor } =
+    const { locatorService, getActiveMap, fill, click, waitFor, promoteUsed } =
       createLocatorService();
     const workflow = new SiteAWorkflow(
       {
@@ -163,7 +167,7 @@ describe('SiteAWorkflow', () => {
       'login.error',
       'home.success',
     ]);
-    expect(page.goto).toHaveBeenCalledWith('http://localhost:3000/mock/login-renewed', {
+    expect(page.goto).toHaveBeenCalledWith('http://localhost:3000/mock/login', {
       waitUntil: 'domcontentloaded',
     });
     expect(fill).toHaveBeenCalledWith(
@@ -187,6 +191,10 @@ describe('SiteAWorkflow', () => {
     expect(page.waitForURL).toHaveBeenCalledWith('**/mock/home', {
       timeout: 20_000,
     });
+    expect(promoteUsed).toHaveBeenCalledWith(
+      expect.anything(),
+      'req-site-a-success',
+    );
     expect(close).not.toHaveBeenCalled();
   });
 
@@ -206,6 +214,7 @@ describe('SiteAWorkflow', () => {
         click: vi.fn(),
         waitFor: vi.fn(),
         isVisible: vi.fn(),
+        promoteUsed: vi.fn(),
       } as unknown as LocatorService,
       { capture: vi.fn() } as unknown as ScreenshotService,
       { info: vi.fn(), error: vi.fn() } as unknown as LoggerService,

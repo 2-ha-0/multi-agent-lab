@@ -1,5 +1,16 @@
 # 작업 기록
 
+## 2026-12-30 18:10 KST · [프로토타입] — 대체 로케이터 승격과 AI 제안을 추가한다
+
+- 브랜치 `feat/self-healing`.
+- SITE_A 로그인이 대체 로케이터로 성공하면 해당 값을 `automation_locator`의 현재 로케이터로 반영하고, 사용한 alt는 `promoted`로 바꾸며 `automation_locator_history`에 `promoted`/`heal` 이력을 남긴다.
+- 기본/대체 로케이터가 모두 실패하면 `LLM_BASE_URL`, `LLM_MODEL`로 현재 화면을 분석해 대체 로케이터를 제안하고 `automation_locator_alt`에 `pending`으로 저장한다.
+- SITE_A 로그인 경로를 기본 목업 `/mock/login`으로 되돌렸다.
+- Supervisor 라우터 인터페이스와 `AGENT_ROUTER` 토큰의 목적, LLM 교체 가능성을 주석으로 남겼다.
+- 변경 파일: `apps/agent/src/llm/**`, `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.spec.ts`, `apps/agent/src/order-automation/order-automation.module.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.spec.ts`, `apps/agent/src/supervisor/agent-router.ts`, `apps/agent/src/supervisor/keyword-agent.router.ts`, `apps/agent/src/supervisor/supervisor.module.ts`, `apps/agent/src/supervisor/supervisor.workflow.ts`, `apps/agent/README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent lint`, `test`, `build`, `test:e2e` 통과. SITE_A 로그인 성공 후 username/password/submit 로케이터가 승격되는 것을 확인했다. LLM 서버 `192.168.14.248:12001`에는 연결되지 않아 AI 제안의 실제 모델 호출은 확인하지 못했다.
+- 남은 이슈: LLM 서버가 열린 뒤, 모든 로케이터가 실패하는 화면에서 AI 제안 저장을 확인해야 한다. pending 제안을 재실행해 승격하는 흐름은 아직 없다.
+
 ## 2026-12-30 15:40 KST · [프로토타입] — SITE_A가 기본 로케이터 실패 시 대체 로케이터를 사용한다
 
 - 브랜치 `feat/self-healing`.

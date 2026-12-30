@@ -1,5 +1,6 @@
 import { LocatorService, type ActiveLocator } from './locator.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { LocatorSuggestService } from './locator-suggest.service.js';
 import type { LoggerService } from './logger.service.js';
 import type {
   AutomationLocator,
@@ -107,6 +108,14 @@ function createLogger(): LoggerService {
   } as unknown as LoggerService;
 }
 
+function createSuggestService(
+  suggestions: Array<{ strategy: 'css'; selector: string; roleName: null }> = [],
+): LocatorSuggestService {
+  return {
+    suggestAndSave: vi.fn(async () => suggestions),
+  } as unknown as LocatorSuggestService;
+}
+
 describe('LocatorService', () => {
   it('returns active locators keyed by locatorKey', async () => {
     const findMany = vi.fn(async () => [
@@ -123,6 +132,7 @@ describe('LocatorService', () => {
         automationLocator: { findMany },
       } as unknown as PrismaService,
       createLogger(),
+      createSuggestService(),
     );
 
     const locatorMap = await service.getActiveMap('SITE_A', [
@@ -157,6 +167,7 @@ describe('LocatorService', () => {
         },
       } as unknown as PrismaService,
       createLogger(),
+      createSuggestService(),
     );
 
     await expect(
@@ -172,6 +183,7 @@ describe('LocatorService', () => {
         },
       } as unknown as PrismaService,
       createLogger(),
+      createSuggestService(),
     );
 
     await expect(
@@ -189,7 +201,11 @@ describe('LocatorService', () => {
       locator: locate,
       getByTestId,
     } as unknown as Page;
-    const service = new LocatorService({} as PrismaService, createLogger());
+    const service = new LocatorService(
+      {} as PrismaService,
+      createLogger(),
+      createSuggestService(),
+    );
 
     await service.fill(page, createActiveLocator(), 'demo');
 
@@ -217,15 +233,85 @@ describe('LocatorService', () => {
       locator: vi.fn(() => primary),
       getByTestId,
     } as unknown as Page;
-    const service = new LocatorService({} as PrismaService, logger);
+    const service = new LocatorService(
+      {} as PrismaService,
+      logger,
+      createSuggestService(),
+    );
+    const locator = createActiveLocator();
 
-    await service.fill(page, createActiveLocator(), 'demo');
+    await service.fill(page, locator, 'demo');
 
+    expect(locator.usedAlt?.id).toBe('alt-1');
     expect(getByTestId).toHaveBeenCalledWith('login-username');
     expect(altFill).toHaveBeenCalledWith('demo');
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('대체 로케이터를 사용합니다'),
     );
+  });
+
+  it('promotes a used alt locator and writes history after a successful heal', async () => {
+    const locator = createActiveLocator();
+    locator.usedAlt = locator.alts[0];
+    const updateLocator = vi.fn();
+    const updateAlt = vi.fn();
+    const createHistory = vi.fn();
+    const prisma = {
+      $transaction: async (
+        callback: (tx: {
+          automationLocator: { update: typeof updateLocator };
+          automationLocatorAlt: { update: typeof updateAlt };
+          automationLocatorHistory: { create: typeof createHistory };
+        }) => Promise<void>,
+      ) =>
+        callback({
+          automationLocator: { update: updateLocator },
+          automationLocatorAlt: { update: updateAlt },
+          automationLocatorHistory: { create: createHistory },
+        }),
+    };
+    const service = new LocatorService(
+      prisma as unknown as PrismaService,
+      createLogger(),
+      createSuggestService(),
+    );
+
+    await service.promoteUsed([locator], 'req-heal-1');
+
+    expect(updateLocator).toHaveBeenCalledWith({
+      where: { id: 'locator-1' },
+      data: {
+        strategy: 'testid',
+        selector: 'login-username',
+        roleName: null,
+        exactMatch: true,
+        hasText: null,
+        filterSelector: null,
+        nthIndex: null,
+        status: 'active',
+        version: 2,
+      },
+    });
+    expect(updateAlt).toHaveBeenCalledWith({
+      where: { id: 'alt-1' },
+      data: { status: 'promoted' },
+    });
+    expect(createHistory).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        locatorId: 'locator-1',
+        altId: 'alt-1',
+        version: 2,
+        changeType: 'promoted',
+        beforeStrategy: 'css',
+        beforeSelector: '#username',
+        afterStrategy: 'testid',
+        afterSelector: 'login-username',
+        changeSource: 'heal',
+        requestId: 'req-heal-1',
+      }),
+    });
+    expect(locator.selector).toBe('login-username');
+    expect(locator.usedAlt).toBeUndefined();
   });
 
   it('throws when neither the primary nor alt locators are found', async () => {
@@ -238,10 +324,18 @@ describe('LocatorService', () => {
       locator: vi.fn(() => missing),
       getByTestId: vi.fn(() => missing),
     } as unknown as Page;
-    const service = new LocatorService({} as PrismaService, createLogger());
+    const suggestAndSave = vi.fn(async () => [
+      { strategy: 'css' as const, selector: '#account-email', roleName: null },
+    ]);
+    const service = new LocatorService(
+      {} as PrismaService,
+      createLogger(),
+      { suggestAndSave } as unknown as LocatorSuggestService,
+    );
 
     await expect(
       service.fill(page, createActiveLocator(), 'demo'),
-    ).rejects.toThrow('SITE_A login.username 로케이터를 찾지 못했습니다.');
+    ).rejects.toThrow('AI 제안: css #account-email');
+    expect(suggestAndSave).toHaveBeenCalled();
   });
 });

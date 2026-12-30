@@ -6,10 +6,12 @@ import type {
   LocatorStrategy,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LocatorSuggestService } from './locator-suggest.service.js';
 import { LoggerService } from './logger.service.js';
 
 export type ActiveLocator = AutomationLocator & {
   alts: AutomationLocatorAlt[];
+  usedAlt?: AutomationLocatorAlt;
 };
 
 type LocatorCandidate = {
@@ -30,6 +32,7 @@ export class LocatorService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
+    private readonly locatorSuggestService: LocatorSuggestService,
   ) {}
 
   async getActiveMap(
@@ -72,8 +75,9 @@ export class LocatorService {
   async waitFor(page: Page, locator: ActiveLocator): Promise<Locator> {
     const found = await this.findVisible(page, locator, true);
     if (!found) {
+      const suggestionText = await this.suggestAfterMiss(page, locator);
       throw new Error(
-        `${locator.siteCode} ${locator.locatorKey} 로케이터를 찾지 못했습니다.`,
+        `${locator.siteCode} ${locator.locatorKey} 로케이터를 찾지 못했습니다.${suggestionText}`,
       );
     }
 
@@ -92,6 +96,45 @@ export class LocatorService {
 
   async isVisible(page: Page, locator: ActiveLocator): Promise<boolean> {
     return (await this.findVisible(page, locator, false)) !== null;
+  }
+
+  async promoteUsed(
+    locators: Iterable<ActiveLocator>,
+    requestId?: string,
+  ): Promise<void> {
+    for (const locator of locators) {
+      if (!locator.usedAlt) {
+        continue;
+      }
+
+      await this.promote(locator, locator.usedAlt, requestId);
+    }
+  }
+
+  private async suggestAfterMiss(
+    page: Page,
+    locator: ActiveLocator,
+  ): Promise<string> {
+    try {
+      const suggestions = await this.locatorSuggestService.suggestAndSave(
+        page,
+        locator,
+      );
+      if (suggestions.length === 0) {
+        return '';
+      }
+
+      return ` AI 제안: ${suggestions
+        .map((suggestion) => `${suggestion.strategy} ${suggestion.selector}`)
+        .join(', ')}`;
+    } catch (error) {
+      this.logger.error(
+        `${locator.siteCode} ${locator.locatorKey} AI 대체 로케이터 제안에 실패했습니다. ${
+          error instanceof Error ? error.message : '알 수 없는 오류'
+        }`,
+      );
+      return '';
+    }
   }
 
   private async findVisible(
@@ -119,6 +162,7 @@ export class LocatorService {
         }
 
         if (index > 0) {
+          locator.usedAlt = locator.alts[index - 1];
           this.logger.warn(
             `${locator.siteCode} ${locator.locatorKey} 기본 로케이터를 찾지 못해 대체 로케이터를 사용합니다. ${candidate.strategy} ${candidate.selector}`,
           );
@@ -131,6 +175,79 @@ export class LocatorService {
     }
 
     return null;
+  }
+
+  private async promote(
+    locator: ActiveLocator,
+    alt: AutomationLocatorAlt,
+    requestId?: string,
+  ): Promise<void> {
+    const nextVersion = locator.version + 1;
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.automationLocator.update({
+          where: { id: locator.id },
+          data: {
+            strategy: alt.strategy,
+            selector: alt.selector,
+            roleName: alt.roleName,
+            exactMatch: alt.exactMatch,
+            hasText: alt.hasText,
+            filterSelector: alt.filterSelector,
+            nthIndex: alt.nthIndex,
+            status: 'active',
+            version: nextVersion,
+          },
+        });
+        await tx.automationLocatorAlt.update({
+          where: { id: alt.id },
+          data: { status: 'promoted' },
+        });
+        await tx.automationLocatorHistory.create({
+          data: {
+            locatorId: locator.id,
+            altId: alt.id,
+            version: nextVersion,
+            changeType: 'promoted',
+            beforeStrategy: locator.strategy,
+            beforeSelector: locator.selector,
+            beforeRoleName: locator.roleName,
+            beforeExactMatch: locator.exactMatch,
+            beforeHasText: locator.hasText,
+            beforeFilterSelector: locator.filterSelector,
+            beforeNthIndex: locator.nthIndex,
+            afterStrategy: alt.strategy,
+            afterSelector: alt.selector,
+            afterRoleName: alt.roleName,
+            afterExactMatch: alt.exactMatch,
+            afterHasText: alt.hasText,
+            afterFilterSelector: alt.filterSelector,
+            afterNthIndex: alt.nthIndex,
+            changeSource: 'heal',
+            reason: '대체 로케이터로 성공해 현재 로케이터로 반영',
+            requestId,
+          },
+        });
+      });
+    } catch {
+      throw new Error(
+        `${locator.siteCode} ${locator.locatorKey} 대체 로케이터를 현재 로케이터로 저장하지 못했습니다.`,
+      );
+    }
+
+    locator.strategy = alt.strategy;
+    locator.selector = alt.selector;
+    locator.roleName = alt.roleName;
+    locator.exactMatch = alt.exactMatch;
+    locator.hasText = alt.hasText;
+    locator.filterSelector = alt.filterSelector;
+    locator.nthIndex = alt.nthIndex;
+    locator.version = nextVersion;
+    locator.usedAlt = undefined;
+    this.logger.info(
+      `${locator.siteCode} ${locator.locatorKey} 현재 로케이터를 ${alt.strategy} ${alt.selector}로 업데이트했습니다.`,
+    );
   }
 
   private getWaitTimeout(locator: ActiveLocator, index: number): number {
@@ -221,3 +338,4 @@ export class LocatorService {
     }
   }
 }
+

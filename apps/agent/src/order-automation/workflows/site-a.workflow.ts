@@ -16,8 +16,8 @@ import type {
 } from '../order-automation.types.js';
 import type { SiteWorkflow } from '../site-workflow.js';
 
-// const LOGIN_PATH = '/mock/login';
-const LOGIN_PATH = '/mock/login-renewed';
+const LOGIN_PATH = '/mock/login';
+// const LOGIN_PATH = '/mock/login-renewed';
 const SUCCESS_PATH = '/mock/home';
 const SITE_A_LOCATOR_KEYS = [
   'login.username',
@@ -48,6 +48,7 @@ export class SiteAWorkflow implements SiteWorkflow {
       const locators = await this.loadLocators(params);
       session = await this.browserSessionService.create();
       await this.login(session.page, params, locators);
+      await this.locatorService.promoteUsed(locators.values(), params.requestId);
       this.logger.info('SITE_A 목업 사이트 로그인을 완료했습니다.');
       keepOpen = true;
       this.openSessions.push(session);

@@ -35,6 +35,8 @@ export class SupervisorWorkflow {
   constructor(
     private readonly agentRegistry: AgentRegistry,
     private readonly orchestrator: AgentOrchestrator,
+    // 인터페이스는 컴파일 후 사라지므로 AGENT_ROUTER 토큰으로 구현체를 주입받는다.
+    // 실제 실행 객체는 모듈에 연결된 KeywordAgentRouter이다.
     @Inject(AGENT_ROUTER) private readonly agentRouter: AgentRouter,
     @Optional()
     @Inject(WORKFLOW_CHECKPOINTER)

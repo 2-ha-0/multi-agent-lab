@@ -15,6 +15,7 @@ import { SupervisorWorkflow } from './supervisor.workflow.js';
     SupervisorWorkflow,
     AgentOrchestrator,
     KeywordAgentRouter,
+    // 현재는 키워드 라우터를 연결한다. LLM 라우터로 바꿀 때는 여기 구현체만 교체한다.
     {
       provide: AGENT_ROUTER,
       useExisting: KeywordAgentRouter,
