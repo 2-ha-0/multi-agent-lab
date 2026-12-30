@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Page } from 'playwright';
-import type { AutomationLocator } from '../../generated/prisma/client.js';
 import {
   BrowserSessionService,
   type BrowserSession,
 } from '../common/browser-session.service.js';
-import { LocatorService } from '../common/locator.service.js';
+import {
+  LocatorService,
+  type ActiveLocator,
+} from '../common/locator.service.js';
 import { LoggerService } from '../common/logger.service.js';
 import { ScreenshotService } from '../common/screenshot.service.js';
 import type {
@@ -14,7 +16,8 @@ import type {
 } from '../order-automation.types.js';
 import type { SiteWorkflow } from '../site-workflow.js';
 
-const LOGIN_PATH = '/mock/login';
+// const LOGIN_PATH = '/mock/login';
+const LOGIN_PATH = '/mock/login-renewed';
 const SUCCESS_PATH = '/mock/home';
 const SITE_A_LOCATOR_KEYS = [
   'login.username',
@@ -85,7 +88,7 @@ export class SiteAWorkflow implements SiteWorkflow {
 
   private async loadLocators(
     params: DownloadParams,
-  ): Promise<Map<string, AutomationLocator>> {
+  ): Promise<Map<string, ActiveLocator>> {
     const username = params.credentials.username;
     const password = params.credentials.password;
 
@@ -101,7 +104,7 @@ export class SiteAWorkflow implements SiteWorkflow {
   private async login(
     page: Page,
     params: DownloadParams,
-    locators: Map<string, AutomationLocator>,
+    locators: Map<string, ActiveLocator>,
   ): Promise<void> {
     const username = params.credentials.username;
     const password = params.credentials.password;
@@ -116,52 +119,31 @@ export class SiteAWorkflow implements SiteWorkflow {
     });
 
     if (page.url().includes(SUCCESS_PATH)) {
-      await page
-        .locator(this.locatorService.cssSelector(successLocator))
-        .waitFor({
-          state: 'visible',
-          timeout: successLocator.timeoutMs,
-        });
+      await this.locatorService.waitFor(page, successLocator);
       return;
     }
 
-    const usernameSelector = this.locatorService.cssSelector(usernameLocator);
-    const passwordSelector = this.locatorService.cssSelector(passwordLocator);
-    const submitSelector = this.locatorService.cssSelector(submitLocator);
-
-    await page.waitForSelector(usernameSelector, {
-      timeout: usernameLocator.timeoutMs,
-    });
-    await page.fill(usernameSelector, username);
-    await page.fill(passwordSelector, password);
-    await page.click(submitSelector);
+    await this.locatorService.fill(page, usernameLocator, username);
+    await this.locatorService.fill(page, passwordLocator, password);
+    await this.locatorService.click(page, submitLocator);
 
     try {
       await page.waitForURL(`**${SUCCESS_PATH}`, { timeout: 20_000 });
     } catch {
-      if (
-        await page
-          .locator(this.locatorService.cssSelector(errorLocator))
-          .isVisible()
-      ) {
+      if (await this.locatorService.isVisible(page, errorLocator)) {
         throw new Error('SITE_A 로그인에 실패했습니다.');
       }
 
       throw new Error('SITE_A 로그인 후 메인 화면으로 이동하지 못했습니다.');
     }
 
-    await page
-      .locator(this.locatorService.cssSelector(successLocator))
-      .waitFor({
-        state: 'visible',
-        timeout: successLocator.timeoutMs,
-      });
+    await this.locatorService.waitFor(page, successLocator);
   }
 
   private requireLocator(
-    locators: Map<string, AutomationLocator>,
+    locators: Map<string, ActiveLocator>,
     locatorKey: string,
-  ): AutomationLocator {
+  ): ActiveLocator {
     const locator = locators.get(locatorKey);
     if (!locator) {
       throw new Error(`SITE_A 로케이터를 DB에서 찾지 못했습니다. ${locatorKey}`);

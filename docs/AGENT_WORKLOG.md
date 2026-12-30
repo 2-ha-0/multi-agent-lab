@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-30 15:40 KST · [프로토타입] — SITE_A가 기본 로케이터 실패 시 대체 로케이터를 사용한다
+
+- 브랜치 `feat/self-healing`.
+- SITE_A 로그인에서 `automation_locator`의 기본 로케이터를 찾지 못하면 `automation_locator_alt`의 활성 대체 로케이터를 우선순위대로 확인하게 했다. `css`, `testid`, `label`, `placeholder`, `role`, `text`, `xpath`를 지원한다.
+- 대체 로케이터로 성공하면 로그만 남기고, 기본 로케이터를 DB에서 바꾸지는 않는다.
+- SITE_A 로그인 경로를 리뉴얼 목업 `/mock/login-renewed`로 바꿨다.
+- 변경 파일: `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.spec.ts`, `apps/agent/README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent lint`, `test` 통과. 기본 목업 로그인과 깨진/리뉴얼 목업에서 대체 로케이터 로그인 성공을 확인했다.
+- 남은 이슈: 대체 로케이터로 성공한 값을 기본 로케이터로 승격하는 셀프힐링 반영은 아직 없다.
+
 ## 2026-12-30 09:36 KST · [프로토타입] — SITE_A 대체 로케이터를 seed에 넣는다
 
 - 브랜치 `feat/self-healing`.

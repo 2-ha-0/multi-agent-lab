@@ -1,6 +1,9 @@
 import { SiteAWorkflow } from './site-a.workflow.js';
 import type { BrowserSessionService } from '../common/browser-session.service.js';
-import type { LocatorService } from '../common/locator.service.js';
+import type {
+  ActiveLocator,
+  LocatorService,
+} from '../common/locator.service.js';
 import type { LoggerService } from '../common/logger.service.js';
 import type { ScreenshotService } from '../common/screenshot.service.js';
 import type { AutomationLocator } from '../../generated/prisma/client.js';
@@ -9,7 +12,7 @@ function createLocator(
   locatorKey: string,
   selector: string,
   action: AutomationLocator['action'],
-): AutomationLocator {
+): ActiveLocator {
   return {
     id: locatorKey,
     siteCode: 'SITE_A',
@@ -33,6 +36,7 @@ function createLocator(
     lastFailAt: null,
     createdAt: new Date('2026-12-29T00:00:00.000Z'),
     updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    alts: [],
   };
 }
 
@@ -44,7 +48,13 @@ function createLocatorService(
     'login.error': '#db-login-error',
     'home.success': '#db-login-success',
   },
-): { locatorService: LocatorService; getActiveMap: ReturnType<typeof vi.fn> } {
+): {
+  locatorService: LocatorService;
+  getActiveMap: ReturnType<typeof vi.fn>;
+  fill: ReturnType<typeof vi.fn>;
+  click: ReturnType<typeof vi.fn>;
+  waitFor: ReturnType<typeof vi.fn>;
+} {
   const locators = new Map(
     Object.entries(selectors).map(([locatorKey, selector]) => [
       locatorKey,
@@ -61,12 +71,22 @@ function createLocatorService(
   );
 
   const getActiveMap = vi.fn(async () => locators);
+  const fill = vi.fn();
+  const click = vi.fn();
+  const waitFor = vi.fn();
+  const isVisible = vi.fn(async () => false);
 
   return {
     getActiveMap,
+    fill,
+    click,
+    waitFor,
     locatorService: {
       getActiveMap,
-      cssSelector: (locator: AutomationLocator) => locator.selector,
+      fill,
+      click,
+      waitFor,
+      isVisible,
     } as unknown as LocatorService,
   };
 }
@@ -101,24 +121,15 @@ describe('SiteAWorkflow', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('logs into the basic mock site with DB locators and keeps the browser open', async () => {
+  it('logs into the renewed mock site with DB locators and keeps the browser open', async () => {
     const close = vi.fn();
-    const fill = vi.fn();
-    const click = vi.fn();
-    const locator = vi.fn(() => ({
-      waitFor: vi.fn(),
-      isVisible: vi.fn(async () => false),
-    }));
     const page = {
       goto: vi.fn(),
-      url: vi.fn(() => 'http://localhost:3000/mock/login'),
-      waitForSelector: vi.fn(),
-      fill,
-      click,
+      url: vi.fn(() => 'http://localhost:3000/mock/login-renewed'),
       waitForURL: vi.fn(),
-      locator,
     };
-    const { locatorService, getActiveMap } = createLocatorService();
+    const { locatorService, getActiveMap, fill, click, waitFor } =
+      createLocatorService();
     const workflow = new SiteAWorkflow(
       {
         create: async () => ({
@@ -152,16 +163,27 @@ describe('SiteAWorkflow', () => {
       'login.error',
       'home.success',
     ]);
-    expect(page.goto).toHaveBeenCalledWith('http://localhost:3000/mock/login', {
+    expect(page.goto).toHaveBeenCalledWith('http://localhost:3000/mock/login-renewed', {
       waitUntil: 'domcontentloaded',
     });
-    expect(page.waitForSelector).toHaveBeenCalledWith('#db-username', {
-      timeout: 20_000,
-    });
-    expect(fill).toHaveBeenCalledWith('#db-username', 'demo');
-    expect(fill).toHaveBeenCalledWith('#db-password', 'demo-mock');
-    expect(click).toHaveBeenCalledWith('#db-login-button');
-    expect(locator).toHaveBeenCalledWith('#db-login-success');
+    expect(fill).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-username' }),
+      'demo',
+    );
+    expect(fill).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-password' }),
+      'demo-mock',
+    );
+    expect(click).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-login-button' }),
+    );
+    expect(waitFor).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-login-success' }),
+    );
     expect(page.waitForURL).toHaveBeenCalledWith('**/mock/home', {
       timeout: 20_000,
     });
@@ -180,7 +202,10 @@ describe('SiteAWorkflow', () => {
             'SITE_A 로케이터를 DB에서 찾지 못했습니다. login.username',
           );
         }),
-        cssSelector: vi.fn(),
+        fill: vi.fn(),
+        click: vi.fn(),
+        waitFor: vi.fn(),
+        isVisible: vi.fn(),
       } as unknown as LocatorService,
       { capture: vi.fn() } as unknown as ScreenshotService,
       { info: vi.fn(), error: vi.fn() } as unknown as LoggerService,
