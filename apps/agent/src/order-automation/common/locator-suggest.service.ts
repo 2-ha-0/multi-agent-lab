@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Page } from 'playwright';
 import { z } from 'zod';
-import type { LocatorStrategy } from '../../generated/prisma/client.js';
+import type {
+  AutomationLocatorAlt,
+  LocatorStrategy,
+} from '../../generated/prisma/client.js';
 import { LlmClient } from '../../llm/llm.client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { ActiveLocator } from './locator.service.js';
@@ -24,8 +27,10 @@ const suggestionSchema = z.object({
   reason: z.string().trim().optional(),
 });
 
+const MAX_SUGGESTIONS = 5;
+
 const suggestionResponseSchema = z.object({
-  suggestions: z.array(suggestionSchema).max(5),
+  suggestions: z.array(z.unknown()),
 });
 
 export type LocatorSuggestion = {
@@ -36,6 +41,12 @@ export type LocatorSuggestion = {
 };
 
 const HTML_LIMIT = 20_000;
+
+export type LocatorSuggestAttempt = {
+  attempt: number;
+  maxAttempts: number;
+  failedSuggestions: string[];
+};
 
 @Injectable()
 export class LocatorSuggestService {
@@ -48,12 +59,16 @@ export class LocatorSuggestService {
   async suggestAndSave(
     page: Page,
     locator: ActiveLocator,
-  ): Promise<LocatorSuggestion[]> {
+    attempt?: LocatorSuggestAttempt,
+  ): Promise<AutomationLocatorAlt[]> {
+    const attemptLabel = attempt
+      ? ` (${attempt.attempt}/${attempt.maxAttempts})`
+      : '';
     this.logger.warn(
-      `${locator.siteCode} ${locator.locatorKey} 기본/대체 로케이터가 모두 실패해 AI 화면 분석을 시작합니다.`,
+      `${locator.siteCode} ${locator.locatorKey} 기본/대체 로케이터가 모두 실패해 AI 화면 분석을 시작합니다.${attemptLabel}`,
     );
 
-    const suggestions = await this.suggest(page, locator);
+    const suggestions = await this.suggest(page, locator, attempt);
     if (suggestions.length === 0) {
       this.logger.warn(
         `${locator.siteCode} ${locator.locatorKey} AI가 대체 로케이터를 제안하지 못했습니다.`,
@@ -61,16 +76,17 @@ export class LocatorSuggestService {
       return [];
     }
 
-    await this.savePending(locator, suggestions);
+    const saved = await this.savePending(locator, suggestions);
     this.logger.info(
-      `${locator.siteCode} ${locator.locatorKey} AI 대체 로케이터 ${suggestions.length}건을 pending으로 저장했습니다.`,
+      `${locator.siteCode} ${locator.locatorKey} AI 대체 로케이터 ${saved.length}건을 pending으로 저장했습니다.`,
     );
-    return suggestions;
+    return saved;
   }
 
   private async suggest(
     page: Page,
     locator: ActiveLocator,
+    attempt?: LocatorSuggestAttempt,
   ): Promise<LocatorSuggestion[]> {
     const html = this.clipHtml(await page.content());
     const screenshot = await page.screenshot({ fullPage: true, type: 'png' });
@@ -87,11 +103,22 @@ export class LocatorSuggestService {
       `동작: ${locator.action}`,
       `현재 URL: ${page.url()}`,
       `실패한 로케이터: ${failed}`,
+      attempt
+        ? `AI 제안 시도: ${attempt.attempt}/${attempt.maxAttempts}`
+        : undefined,
+      attempt && attempt.failedSuggestions.length > 0
+        ? `이전에 실패한 AI 제안: ${attempt.failedSuggestions.join(', ')}`
+        : undefined,
+      attempt && attempt.failedSuggestions.length > 0
+        ? '이전에 실패한 AI 제안과 다른 로케이터를 제안하세요.'
+        : undefined,
       'JSON만 반환하세요. 형식은 {"suggestions":[{"strategy":"css|role|text|xpath|testid|label|placeholder","selector":"...","roleName":"...","reason":"..."}]} 입니다.',
       'selector는 strategy에 맞게 작성하세요. role이면 selector에 role 이름, roleName에 접근 가능한 이름을 넣으세요.',
       '현재 화면에 실제로 있는 요소만 제안하세요.',
       `HTML:\n${html}`,
-    ].join('\n');
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join('\n');
 
     const content = await this.completeWithOptionalImage(
       prompt,
@@ -143,12 +170,32 @@ export class LocatorSuggestService {
     const jsonText = this.extractJson(content);
     const parsed = suggestionResponseSchema.parse(JSON.parse(jsonText));
 
-    return parsed.suggestions.map((suggestion) => ({
-      strategy: suggestion.strategy,
-      selector: suggestion.selector,
-      roleName: suggestion.roleName ?? null,
-      reason: suggestion.reason,
-    }));
+    const suggestions: LocatorSuggestion[] = [];
+
+    for (const item of parsed.suggestions) {
+      const result = suggestionSchema.safeParse(item);
+      if (!result.success) {
+        this.logger.warn(
+          `허용되지 않은 AI 로케이터 제안을 건너뜁니다. ${
+            result.error.issues[0]?.message ?? '형식이 올바르지 않습니다.'
+          }`,
+        );
+        continue;
+      }
+
+      suggestions.push({
+        strategy: result.data.strategy,
+        selector: result.data.selector,
+        roleName: result.data.roleName ?? null,
+        reason: result.data.reason,
+      });
+
+      if (suggestions.length >= MAX_SUGGESTIONS) {
+        break;
+      }
+    }
+
+    return suggestions;
   }
 
   private extractJson(content: string): string {
@@ -169,12 +216,13 @@ export class LocatorSuggestService {
   private async savePending(
     locator: ActiveLocator,
     suggestions: LocatorSuggestion[],
-  ): Promise<void> {
+  ): Promise<AutomationLocatorAlt[]> {
     const currentMax = await this.prisma.automationLocatorAlt.aggregate({
       where: { locatorId: locator.id },
       _max: { priority: true },
     });
     let nextPriority = (currentMax._max.priority ?? 0) + 1;
+    const saved: AutomationLocatorAlt[] = [];
 
     for (const suggestion of suggestions) {
       const exists = await this.prisma.automationLocatorAlt.findFirst({
@@ -185,10 +233,13 @@ export class LocatorSuggestService {
         },
       });
       if (exists) {
+        if (exists.status === 'pending' || exists.status === 'active') {
+          saved.push(exists);
+        }
         continue;
       }
 
-      await this.prisma.automationLocatorAlt.create({
+      const created = await this.prisma.automationLocatorAlt.create({
         data: {
           locatorId: locator.id,
           priority: nextPriority,
@@ -200,8 +251,11 @@ export class LocatorSuggestService {
           status: 'pending',
         },
       });
+      saved.push(created);
       nextPriority += 1;
     }
+
+    return saved;
   }
 
   private clipHtml(html: string): string {

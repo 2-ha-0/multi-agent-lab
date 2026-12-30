@@ -46,7 +46,24 @@ describe('LocatorSuggestService', () => {
         ],
       }),
     );
-    const create = vi.fn();
+    const created = {
+      id: 'alt-healed-1',
+      locatorId: 'locator-1',
+      priority: 9,
+      strategy: 'css',
+      selector: '#account-email',
+      roleName: null,
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    };
+    const create = vi.fn(async () => created);
     const service = new LocatorSuggestService(
       {
         automationLocatorAlt: {
@@ -71,14 +88,7 @@ describe('LocatorSuggestService', () => {
     const suggestions = await service.suggestAndSave(page, createLocator());
 
     expect(complete).toHaveBeenCalled();
-    expect(suggestions).toEqual([
-      {
-        strategy: 'css',
-        selector: '#account-email',
-        roleName: null,
-        reason: '리뉴얼 화면 아이디 입력',
-      },
-    ]);
+    expect(suggestions).toEqual([created]);
     expect(create).toHaveBeenCalledWith({
       data: {
         locatorId: 'locator-1',
@@ -91,5 +101,123 @@ describe('LocatorSuggestService', () => {
         status: 'pending',
       },
     });
+  });
+
+  it('keeps the first 5 suggestions when the LLM returns more than 5', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [
+          { strategy: 'css', selector: '#one' },
+          { strategy: 'css', selector: '#two' },
+          { strategy: 'css', selector: '#three' },
+          { strategy: 'css', selector: '#four' },
+          { strategy: 'css', selector: '#five' },
+          { strategy: 'css', selector: '#six' },
+        ],
+      }),
+    );
+    const create = vi.fn(async ({ data }: { data: { selector: string } }) => ({
+      id: data.selector,
+      locatorId: 'locator-1',
+      priority: 1,
+      strategy: 'css',
+      selector: data.selector,
+      roleName: null,
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    }));
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 0 } }),
+          findFirst: async () => null,
+          create,
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'http://localhost:3000/mock/login',
+      content: async () => '<input id="username" />',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+
+    const suggestions = await service.suggestAndSave(page, createLocator());
+
+    expect(suggestions.map((suggestion) => suggestion.selector)).toEqual([
+      '#one',
+      '#two',
+      '#three',
+      '#four',
+      '#five',
+    ]);
+    expect(create).toHaveBeenCalledTimes(5);
+  });
+
+  it('skips suggestions with an unsupported strategy and keeps valid ones', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [
+          { strategy: 'id', selector: 'username' },
+          { strategy: 'css', selector: '#username' },
+        ],
+      }),
+    );
+    const created = {
+      id: 'alt-valid',
+      locatorId: 'locator-1',
+      priority: 1,
+      strategy: 'css',
+      selector: '#username',
+      roleName: null,
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    };
+    const create = vi.fn(async () => created);
+    const warn = vi.fn();
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 0 } }),
+          findFirst: async () => null,
+          create,
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn,
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'http://localhost:3000/mock/login',
+      content: async () => '<input id="username" />',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+
+    const suggestions = await service.suggestAndSave(page, createLocator());
+
+    expect(suggestions).toEqual([created]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('건너뜁니다'));
   });
 });

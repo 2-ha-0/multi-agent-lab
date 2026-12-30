@@ -80,6 +80,7 @@ function createPlaywrightLocator(
     click: vi.fn(),
     count: vi.fn(async () => 1),
     isVisible: vi.fn(async () => true),
+    evaluate: vi.fn(async () => true),
     first: vi.fn(),
     nth: vi.fn(),
     filter: vi.fn(),
@@ -109,7 +110,7 @@ function createLogger(): LoggerService {
 }
 
 function createSuggestService(
-  suggestions: Array<{ strategy: 'css'; selector: string; roleName: null }> = [],
+  suggestions: AutomationLocatorAlt[] = [],
 ): LocatorSuggestService {
   return {
     suggestAndSave: vi.fn(async () => suggestions),
@@ -314,7 +315,43 @@ describe('LocatorService', () => {
     expect(locator.usedAlt).toBeUndefined();
   });
 
-  it('throws when neither the primary nor alt locators are found', async () => {
+  it('uses an AI suggested locator when primary and alt locators fail', async () => {
+    const missing = createPlaywrightLocator({
+      waitFor: vi.fn(async () => {
+        throw new Error('timeout');
+      }),
+    });
+    const suggestedFill = vi.fn();
+    const suggested = createPlaywrightLocator({ fill: suggestedFill });
+    const page = {
+      locator: vi.fn((selector: string) =>
+        selector === '#account-email' ? suggested : missing,
+      ),
+      getByTestId: vi.fn(() => missing),
+    } as unknown as Page;
+    const suggestion = createAlt({
+      id: 'alt-healed-1',
+      strategy: 'css',
+      selector: '#account-email',
+      source: 'healed',
+      status: 'pending',
+    });
+    const suggestAndSave = vi.fn(async () => [suggestion]);
+    const locator = createActiveLocator();
+    const service = new LocatorService(
+      {} as PrismaService,
+      createLogger(),
+      { suggestAndSave } as unknown as LocatorSuggestService,
+    );
+
+    await service.fill(page, locator, 'demo');
+
+    expect(suggestAndSave).toHaveBeenCalledTimes(1);
+    expect(locator.usedAlt?.id).toBe('alt-healed-1');
+    expect(suggestedFill).toHaveBeenCalledWith('demo');
+  });
+
+  it('retries AI locator suggestions up to 3 times and then fails', async () => {
     const missing = createPlaywrightLocator({
       waitFor: vi.fn(async () => {
         throw new Error('timeout');
@@ -324,18 +361,96 @@ describe('LocatorService', () => {
       locator: vi.fn(() => missing),
       getByTestId: vi.fn(() => missing),
     } as unknown as Page;
-    const suggestAndSave = vi.fn(async () => [
-      { strategy: 'css' as const, selector: '#account-email', roleName: null },
-    ]);
+    const suggestion = createAlt({
+      id: 'alt-healed-1',
+      strategy: 'css',
+      selector: '#account-email',
+      source: 'healed',
+      status: 'pending',
+    });
+    const suggestAndSave = vi.fn(async () => [suggestion]);
+    const update = vi.fn();
     const service = new LocatorService(
-      {} as PrismaService,
+      {
+        automationLocatorAlt: { update },
+      } as unknown as PrismaService,
       createLogger(),
       { suggestAndSave } as unknown as LocatorSuggestService,
     );
 
     await expect(
       service.fill(page, createActiveLocator(), 'demo'),
-    ).rejects.toThrow('AI 제안: css #account-email');
-    expect(suggestAndSave).toHaveBeenCalled();
+    ).rejects.toThrow('AI 제안 3회 시도 후에도 실패했습니다.');
+    expect(suggestAndSave).toHaveBeenCalledTimes(3);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'alt-healed-1' },
+      data: { status: 'rejected' },
+    });
+  });
+
+  it('fills the next nth match when the first match cannot be filled', async () => {
+    const first = createPlaywrightLocator({
+      fill: vi.fn(async () => {
+        throw new Error('not an input');
+      }),
+    });
+    const secondFill = vi.fn();
+    const second = createPlaywrightLocator({ fill: secondFill });
+    const base = createPlaywrightLocator({
+      count: vi.fn(async () => 2),
+    });
+    base.nth.mockImplementation((index: number) => (index === 0 ? first : second));
+    const page = {
+      locator: vi.fn(() => base),
+      getByTestId: vi.fn(() => createPlaywrightLocator()),
+    } as unknown as Page;
+    const locator = createActiveLocator({ alts: [] });
+    const service = new LocatorService(
+      {} as PrismaService,
+      createLogger(),
+      createSuggestService(),
+    );
+
+    await service.fill(page, locator, 'demo');
+
+    expect(secondFill).toHaveBeenCalledWith('demo');
+    expect(locator.nthIndex).toBe(1);
+  });
+
+  it('clicks the next nth match when the first match is not clickable', async () => {
+    const firstClick = vi.fn();
+    const first = createPlaywrightLocator({
+      click: firstClick,
+      evaluate: vi.fn(async () => false),
+    });
+    const secondClick = vi.fn();
+    const second = createPlaywrightLocator({
+      click: secondClick,
+      evaluate: vi.fn(async () => true),
+    });
+    const base = createPlaywrightLocator({
+      count: vi.fn(async () => 2),
+    });
+    base.nth.mockImplementation((index: number) => (index === 0 ? first : second));
+    const page = {
+      getByText: vi.fn(() => base),
+    } as unknown as Page;
+    const locator = createActiveLocator({
+      action: 'click',
+      strategy: 'text',
+      selector: '로그인',
+      alts: [],
+    });
+    const service = new LocatorService(
+      {} as PrismaService,
+      createLogger(),
+      createSuggestService(),
+    );
+
+    await service.click(page, locator);
+
+    expect(firstClick).not.toHaveBeenCalled();
+    expect(secondClick).toHaveBeenCalled();
+    expect(locator.nthIndex).toBe(1);
   });
 });

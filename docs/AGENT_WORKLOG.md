@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-30 19:48 KST · [프로토타입] — AI 제안 로케이터를 시도하고 nth 매칭을 저장한다
+
+- 브랜치 `feat/self-healing`.
+- 기본/대체 로케이터가 실패하면 AI 제안을 최대 5개까지 받아 바로 시도한다. 허용되지 않은 제안은 건너뛰고, 시도한 제안이 화면에서 실패하면 `rejected`로 바꾼다. 한 번의 분석이 실패하면 최대 3회까지 다시 제안받는다.
+- 같은 로케이터에 요소가 여러 개면 다음 `nth`를 시도하고, 성공한 인덱스를 `nth_index`에 저장한다. 클릭은 버튼/링크가 아닌 첫 매칭을 건너뛴다.
+- 변경 파일: `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.spec.ts`, `apps/agent/README.md`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent test`, `lint`, `build` 통과. 기본 로그인 화면에서 `text 로그인`의 `nth=1` 버튼 클릭으로 SITE_A 로그인이 성공하는 것을 확인했다.
+- 남은 이슈: 없음.
+
 ## 2026-12-30 18:47 KST · [프로토타입] — Prisma 스킬 생성 파일을 Git에서 제외한다
 
 - 브랜치 `feat/self-healing`.
