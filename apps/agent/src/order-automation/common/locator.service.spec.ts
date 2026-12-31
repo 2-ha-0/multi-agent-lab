@@ -370,11 +370,16 @@ describe('LocatorService', () => {
     });
     const suggestAndSave = vi.fn(async () => [suggestion]);
     const update = vi.fn();
+    const warn = vi.fn();
     const service = new LocatorService(
       {
         automationLocatorAlt: { update },
       } as unknown as PrismaService,
-      createLogger(),
+      {
+        info: vi.fn(),
+        warn,
+        error: vi.fn(),
+      } as unknown as LoggerService,
       { suggestAndSave } as unknown as LocatorSuggestService,
     );
 
@@ -404,6 +409,11 @@ describe('LocatorService', () => {
       where: { id: 'alt-healed-1' },
       data: { status: 'rejected' },
     });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'AI 제안 로케이터 시도에 실패했습니다. css #account-email [wait] timeout',
+      ),
+    );
   });
 
   it('fills the next nth match when the first match cannot be filled', async () => {

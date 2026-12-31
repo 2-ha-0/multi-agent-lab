@@ -65,6 +65,20 @@ export function toSuggestionKey(suggestion: {
     : `${suggestion.strategy} ${suggestion.selector}`;
 }
 
+function failureIdentityKeys(suggestion: {
+  strategy: string;
+  selector: string;
+  roleName?: string | null;
+}): string[] {
+  const fullKey = toSuggestionKey(suggestion);
+  if (suggestion.strategy === 'role') {
+    return [fullKey];
+  }
+
+  const selectorKey = `${suggestion.strategy} ${suggestion.selector}`;
+  return fullKey === selectorKey ? [fullKey] : [fullKey, selectorKey];
+}
+
 @Injectable()
 export class LocatorSuggestService {
   constructor(
@@ -316,16 +330,9 @@ export class LocatorSuggestService {
       },
     });
     const keys = [
-      toSuggestionKey(locator),
-      `${locator.strategy} ${locator.selector}`,
-      ...locator.alts.flatMap((alt) => [
-        toSuggestionKey(alt),
-        `${alt.strategy} ${alt.selector}`,
-      ]),
-      ...storedAlts.flatMap((alt) => [
-        toSuggestionKey(alt),
-        `${alt.strategy} ${alt.selector}`,
-      ]),
+      ...failureIdentityKeys(locator),
+      ...locator.alts.flatMap((alt) => failureIdentityKeys(alt)),
+      ...storedAlts.flatMap((alt) => failureIdentityKeys(alt)),
       ...(attempt?.failedSuggestions ?? []),
     ];
 
@@ -343,10 +350,7 @@ export class LocatorSuggestService {
 
     for (const suggestion of suggestions) {
       const key = toSuggestionKey(suggestion);
-      if (
-        failed.has(key) ||
-        failed.has(`${suggestion.strategy} ${suggestion.selector}`)
-      ) {
+      if (failureIdentityKeys(suggestion).some((identity) => failed.has(identity))) {
         this.rememberFailedSuggestion(attempt, suggestion);
         this.logger.warn(
           `${locator.siteCode} ${locator.locatorKey} 이전에 실패한 로케이터 제안을 제외합니다. ${key}`,
@@ -368,10 +372,7 @@ export class LocatorSuggestService {
       return;
     }
 
-    const keys = [
-      toSuggestionKey(suggestion),
-      `${suggestion.strategy} ${suggestion.selector}`,
-    ];
+    const keys = failureIdentityKeys(suggestion);
     for (const key of keys) {
       if (!attempt.failedSuggestions.includes(key)) {
         attempt.failedSuggestions.push(key);

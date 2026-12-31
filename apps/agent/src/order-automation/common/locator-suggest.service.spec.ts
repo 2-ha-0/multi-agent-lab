@@ -384,6 +384,82 @@ describe('LocatorSuggestService', () => {
     );
   });
 
+  it('keeps a role suggestion when only the accessible name differs', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [
+          { strategy: 'role', selector: 'button', roleName: '프로세스 만들기' },
+          { strategy: 'role', selector: 'button', roleName: 'create-process' },
+        ],
+      }),
+    );
+    const create = vi.fn(async ({ data }: { data: { roleName: string } }) => ({
+      id: data.roleName,
+      locatorId: 'locator-1',
+      priority: 2,
+      strategy: 'role',
+      selector: 'button',
+      roleName: data.roleName,
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    }));
+    const warn = vi.fn();
+    const locator = {
+      ...createLocator(),
+      locatorKey: 'process.create',
+      action: 'click' as const,
+      strategy: 'role' as const,
+      selector: 'button',
+      roleName: '프로세스 만들기',
+    };
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 1 } }),
+          findFirst: async () => null,
+          findMany: async () => [],
+          create,
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn,
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'https://wd.digitalworker.co.kr/work-designer/develop',
+      content: async () =>
+        '<button aria-label="create-process"><div>프로세스 만들기</div></button>',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+
+    const suggestions = await service.suggestAndSave(page, locator);
+
+    expect(suggestions.map((suggestion) => suggestion.roleName)).toEqual([
+      'create-process',
+    ]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '이전에 실패한 로케이터 제안을 제외합니다. role button 프로세스 만들기',
+      ),
+    );
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining(
+        '이전에 실패한 로케이터 제안을 제외합니다. role button create-process',
+      ),
+    );
+  });
+
   it('includes failure diagnosis and analysis rules in the text prompt', async () => {
     const complete = vi.fn(async () =>
       JSON.stringify({

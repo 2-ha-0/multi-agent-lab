@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-31 17:48 KST · [프로토타입] — role Locator는 접근성 이름까지 비교해 실패 제안을 제외한다
+
+- 브랜치 `feat/self-healing`.
+- `role` 제안은 `strategy selector roleName`이 모두 같을 때만 이전 실패로 본다. `role button 프로세스 만들기`가 실패해도 `role button create-process`는 시도한다.
+- `css`, `text` 등은 기존처럼 selector가 같으면 다시 시도하지 않는다.
+- AI 제안 Locator 시도가 실패하면 Playwright 오류를 로그에 남긴다.
+- 변경 파일: `apps/agent/src/order-automation/common/locator-suggest.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.spec.ts`, `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: 로케이터 관련 단위 테스트와 `lint` 통과. 실제 SITE_A에서 `role button create-process`로 프로세스 만들기 버튼 클릭이 성공했다.
+- 남은 이슈: AI가 다른 이름의 `role button`을 제안하면 원래 대상이 아닌 버튼을 클릭할 수 있다. 클릭 전에 대상 버튼인지 확인하는 검사는 아직 없다.
+
 ## 2026-12-31 16:42 KST · [프로토타입] — AI Locator 제안에 실행 진단과 DOM 정보를 전달한다
 
 - 브랜치 `feat/self-healing`.

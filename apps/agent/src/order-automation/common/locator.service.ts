@@ -159,6 +159,7 @@ export class LocatorService {
             filterSelector: suggestion.filterSelector,
             nthIndex: suggestion.nthIndex,
           };
+          const recordedCount = locator.executionFailures?.length ?? 0;
           const match = await this.tryCandidate(
             page,
             candidate,
@@ -182,6 +183,7 @@ export class LocatorService {
           if (!failedSuggestions.includes(suggestionText)) {
             failedSuggestions.push(suggestionText);
           }
+          this.logSuggestionFailure(locator, suggestionText, recordedCount);
           await this.rejectSuggestion(locator, suggestion);
         }
       } catch (error) {
@@ -198,6 +200,24 @@ export class LocatorService {
     }
 
     return null;
+  }
+
+  private logSuggestionFailure(
+    locator: ActiveLocator,
+    suggestionText: string,
+    recordedCount: number,
+  ): void {
+    const errors = (locator.executionFailures ?? []).slice(recordedCount);
+    const detail =
+      errors.length > 0
+        ? errors
+            .map((error) => `[${error.stage}] ${error.errorMessage}`)
+            .join(' | ')
+        : '기록된 실행 오류가 없습니다.';
+
+    this.logger.warn(
+      `${locator.siteCode} ${locator.locatorKey} AI 제안 로케이터 시도에 실패했습니다. ${suggestionText} ${detail}`,
+    );
   }
 
   private async rejectSuggestion(
