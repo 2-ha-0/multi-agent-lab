@@ -16,15 +16,20 @@ import type {
 } from '../order-automation.types.js';
 import type { SiteWorkflow } from '../site-workflow.js';
 
-const LOGIN_PATH = '/mock/login';
+const LOGIN_PATH = '/sign-in';
+// const LOGIN_PATH = '/mock/login';
 // const LOGIN_PATH = '/mock/login-renewed';
-const SUCCESS_PATH = '/mock/home';
+const SUCCESS_PATH = '/work-designer/home';
+const PROCESS_PATH = '/work-designer/develop';
 const SITE_A_LOCATOR_KEYS = [
   'login.username',
   'login.password',
   'login.submit',
   'login.error',
   'home.success',
+  'home.processMenu',
+  'process.create',
+  'process.createDialog',
 ] as const;
 
 @Injectable()
@@ -44,12 +49,16 @@ export class SiteAWorkflow implements SiteWorkflow {
     let keepOpen = false;
 
     try {
-      this.logger.info('SITE_A 목업 사이트 로그인을 시작합니다.');
+      this.logger.info('SITE_A 로그인을 시작합니다.');
       const locators = await this.loadLocators(params);
       session = await this.browserSessionService.create();
       await this.login(session.page, params, locators);
+      this.logger.info('SITE_A 로그인을 완료했습니다.');
+
+      this.logger.info('SITE_A 프로세스 만들기 화면으로 이동합니다.');
+      await this.openCreateProcess(session.page, locators);
+      this.logger.info('SITE_A 프로세스 만들기 화면 이동을 완료했습니다.');
       await this.locatorService.promoteUsed(locators.values(), params.requestId);
-      this.logger.info('SITE_A 목업 사이트 로그인을 완료했습니다.');
       keepOpen = true;
       this.openSessions.push(session);
 
@@ -59,7 +68,7 @@ export class SiteAWorkflow implements SiteWorkflow {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : '알 수 없는 오류';
-      this.logger.error(`SITE_A 로그인에 실패했습니다. ${message}`);
+      this.logger.error(`SITE_A 작업에 실패했습니다. ${message}`);
 
       let screenshotPath: string | undefined;
       if (session) {
@@ -139,6 +148,23 @@ export class SiteAWorkflow implements SiteWorkflow {
     }
 
     await this.locatorService.waitFor(page, successLocator);
+  }
+
+  private async openCreateProcess(
+    page: Page,
+    locators: Map<string, ActiveLocator>,
+  ): Promise<void> {
+    const processMenuLocator = this.requireLocator(locators, 'home.processMenu');
+    const createLocator = this.requireLocator(locators, 'process.create');
+    const createDialogLocator = this.requireLocator(
+      locators,
+      'process.createDialog',
+    );
+
+    await this.locatorService.click(page, processMenuLocator);
+    await page.waitForURL(`**${PROCESS_PATH}`, { timeout: 20_000 });
+    await this.locatorService.click(page, createLocator);
+    await this.locatorService.waitFor(page, createDialogLocator);
   }
 
   private requireLocator(

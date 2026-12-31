@@ -16,7 +16,11 @@ function createLocator(
   return {
     id: locatorKey,
     siteCode: 'SITE_A',
-    pageKey: locatorKey.startsWith('home.') ? 'home' : 'login',
+    pageKey: locatorKey.startsWith('home.')
+      ? 'home'
+      : locatorKey.startsWith('process.')
+        ? 'process'
+        : 'login',
     locatorKey,
     action,
     strategy: 'css',
@@ -47,6 +51,9 @@ function createLocatorService(
     'login.submit': '#db-login-button',
     'login.error': '#db-login-error',
     'home.success': '#db-login-success',
+    'home.processMenu': '#db-process-menu',
+    'process.create': '#db-process-create',
+    'process.createDialog': '#db-process-create-dialog',
   },
 ): {
   locatorService: LocatorService;
@@ -62,7 +69,9 @@ function createLocatorService(
       createLocator(
         locatorKey,
         selector,
-        locatorKey === 'login.submit'
+        locatorKey === 'login.submit' ||
+        locatorKey === 'home.processMenu' ||
+        locatorKey === 'process.create'
           ? 'click'
           : locatorKey.startsWith('login.') && locatorKey !== 'login.error'
             ? 'fill'
@@ -125,11 +134,11 @@ describe('SiteAWorkflow', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('logs into the basic mock site with DB locators and keeps the browser open', async () => {
+  it('logs into SITE_A, opens the process menu, and clicks create', async () => {
     const close = vi.fn();
     const page = {
       goto: vi.fn(),
-      url: vi.fn(() => 'http://localhost:3000/mock/login'),
+      url: vi.fn(() => 'https://worktro.ngrok.dev/sign-in'),
       waitForURL: vi.fn(),
     };
     const { locatorService, getActiveMap, fill, click, waitFor, promoteUsed } =
@@ -149,7 +158,7 @@ describe('SiteAWorkflow', () => {
     const result = await workflow.download({
       requestId: 'req-site-a-success',
       query: 'SITE_A 로그인해줘',
-      baseUrl: 'http://localhost:3000',
+      baseUrl: 'https://worktro.ngrok.dev',
       downloadDir: 'downloads',
       credentials: {
         username: 'demo',
@@ -166,8 +175,11 @@ describe('SiteAWorkflow', () => {
       'login.submit',
       'login.error',
       'home.success',
+      'home.processMenu',
+      'process.create',
+      'process.createDialog',
     ]);
-    expect(page.goto).toHaveBeenCalledWith('http://localhost:3000/mock/login', {
+    expect(page.goto).toHaveBeenCalledWith('https://worktro.ngrok.dev/sign-in', {
       waitUntil: 'domcontentloaded',
     });
     expect(fill).toHaveBeenCalledWith(
@@ -184,11 +196,26 @@ describe('SiteAWorkflow', () => {
       page,
       expect.objectContaining({ selector: '#db-login-button' }),
     );
+    expect(click).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-process-menu' }),
+    );
+    expect(click).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-process-create' }),
+    );
     expect(waitFor).toHaveBeenCalledWith(
       page,
       expect.objectContaining({ selector: '#db-login-success' }),
     );
-    expect(page.waitForURL).toHaveBeenCalledWith('**/mock/home', {
+    expect(waitFor).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ selector: '#db-process-create-dialog' }),
+    );
+    expect(page.waitForURL).toHaveBeenCalledWith('**/work-designer/home', {
+      timeout: 20_000,
+    });
+    expect(page.waitForURL).toHaveBeenCalledWith('**/work-designer/develop', {
       timeout: 20_000,
     });
     expect(promoteUsed).toHaveBeenCalledWith(

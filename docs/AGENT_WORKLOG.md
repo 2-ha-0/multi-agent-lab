@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-31 10:48 KST · [프로토타입] — SITE_A 로그인 후 프로세스 만들기 화면으로 이동한다
+
+- 브랜치 `feat/self-healing`.
+- SITE_A가 `/sign-in`에 로그인한 뒤 `/work-designer/home`을 확인하고, 좌측 메뉴 `프로세스`를 누른 다음 `프로세스 만들기` 버튼을 클릭한다. 만들기 창이 열리면 성공으로 본다.
+- seed에 `home.processMenu`, `process.create`, `process.createDialog`만 추가했다. 기존 로그인 로케이터 seed는 바꾸지 않았다.
+- seed는 이미 있는 로케이터와 같은 우선순위의 대체 로케이터를 덮어쓰지 않고, 없는 항목만 넣는다.
+- 변경 파일: `apps/agent/src/order-automation/workflows/site-a.workflow.ts`, `apps/agent/src/order-automation/workflows/site-a.workflow.spec.ts`, `apps/agent/prisma/seed.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: SITE_A 워크플로 단위 테스트, `lint`, `build` 통과. 실제 사이트에서 로그인 후 프로세스 만들기 창이 열리는 것을 확인했다. seed를 두 번 실행해 두 번째에는 로케이터와 대체 로케이터를 모두 건너뛰는 것을 확인했다.
+- 남은 이슈: 없음.
+
 ## 2026-12-30 19:48 KST · [프로토타입] — AI 제안 로케이터를 시도하고 nth 매칭을 저장한다
 
 - 브랜치 `feat/self-healing`.

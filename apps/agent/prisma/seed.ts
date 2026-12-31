@@ -21,7 +21,9 @@ type LocatorSeed = {
   pageKey: string;
   locatorKey: string;
   action: 'fill' | 'click' | 'wait';
+  strategy?: LocatorStrategy;
   selector: string;
+  roleName?: string;
   alts: LocatorAltSeed[];
 };
 
@@ -108,6 +110,46 @@ const SITE_A_LOCATORS: LocatorSeed[] = [
       { priority: 1, strategy: 'text', selector: '계정으로 로그인했습니다' },
     ],
   },
+  {
+    pageKey: 'home',
+    locatorKey: 'home.processMenu',
+    action: 'click',
+    strategy: 'role',
+    selector: 'link',
+    roleName: '프로세스',
+    alts: [
+      {
+        priority: 1,
+        strategy: 'css',
+        selector: 'a[href="/work-designer/develop"]',
+      },
+      { priority: 2, strategy: 'text', selector: '프로세스' },
+    ],
+  },
+  {
+    pageKey: 'process',
+    locatorKey: 'process.create',
+    action: 'click',
+    strategy: 'role',
+    selector: 'button',
+    roleName: '프로세스 만들기',
+    alts: [{ priority: 1, strategy: 'text', selector: '프로세스 만들기' }],
+  },
+  {
+    pageKey: 'process',
+    locatorKey: 'process.createDialog',
+    action: 'wait',
+    strategy: 'role',
+    selector: 'heading',
+    roleName: '프로세스 만들기',
+    alts: [
+      {
+        priority: 1,
+        strategy: 'placeholder',
+        selector: '프로세스 이름을 입력해 주세요.',
+      },
+    ],
+  },
 ];
 
 async function main(): Promise<void> {
@@ -120,7 +162,10 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter });
 
   try {
-    let altCount = 0;
+    let createdLocators = 0;
+    let skippedLocators = 0;
+    let createdAlts = 0;
+    let skippedAlts = 0;
 
     for (const locator of SITE_A_LOCATORS) {
       const existing = await prisma.automationLocator.findUnique({
@@ -130,36 +175,33 @@ async function main(): Promise<void> {
             locatorKey: locator.locatorKey,
           },
         },
-      });
-
-      const saved = await prisma.automationLocator.upsert({
-        where: {
-          siteCode_locatorKey: {
-            siteCode: 'SITE_A',
-            locatorKey: locator.locatorKey,
+        include: {
+          alts: {
+            select: { priority: true },
           },
         },
-        update: {
-          pageKey: locator.pageKey,
-          action: locator.action,
-          strategy: 'css',
-          selector: locator.selector,
-          timeoutMs: 20_000,
-          status: 'active',
-        },
-        create: {
-          siteCode: 'SITE_A',
-          pageKey: locator.pageKey,
-          locatorKey: locator.locatorKey,
-          action: locator.action,
-          strategy: 'css',
-          selector: locator.selector,
-          timeoutMs: 20_000,
-          status: 'active',
-        },
       });
 
-      if (!existing) {
+      const saved =
+        existing ??
+        (await prisma.automationLocator.create({
+          data: {
+            siteCode: 'SITE_A',
+            pageKey: locator.pageKey,
+            locatorKey: locator.locatorKey,
+            action: locator.action,
+            strategy: locator.strategy ?? 'css',
+            selector: locator.selector,
+            roleName: locator.roleName,
+            timeoutMs: 20_000,
+            status: 'active',
+          },
+        }));
+
+      if (existing) {
+        skippedLocators += 1;
+      } else {
+        createdLocators += 1;
         await prisma.automationLocatorHistory.create({
           data: {
             locatorId: saved.id,
@@ -174,23 +216,18 @@ async function main(): Promise<void> {
         });
       }
 
+      const existingPriorities = new Set(
+        existing?.alts.map((alt) => alt.priority) ?? [],
+      );
+
       for (const alt of locator.alts) {
-        await prisma.automationLocatorAlt.upsert({
-          where: {
-            locatorId_priority: {
-              locatorId: saved.id,
-              priority: alt.priority,
-            },
-          },
-          update: {
-            strategy: alt.strategy,
-            selector: alt.selector,
-            roleName: alt.roleName ?? null,
-            exactMatch: true,
-            source: 'seed',
-            status: 'active',
-          },
-          create: {
+        if (existingPriorities.has(alt.priority)) {
+          skippedAlts += 1;
+          continue;
+        }
+
+        await prisma.automationLocatorAlt.create({
+          data: {
             locatorId: saved.id,
             priority: alt.priority,
             strategy: alt.strategy,
@@ -201,12 +238,12 @@ async function main(): Promise<void> {
             status: 'active',
           },
         });
-        altCount += 1;
+        createdAlts += 1;
       }
     }
 
     console.log(
-      `SITE_A locator seed complete. locators=${SITE_A_LOCATORS.length} alts=${altCount}`,
+      `SITE_A locator seed complete. createdLocators=${createdLocators} skippedLocators=${skippedLocators} createdAlts=${createdAlts} skippedAlts=${skippedAlts}`,
     );
   } finally {
     await prisma.$disconnect();
