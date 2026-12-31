@@ -1,5 +1,15 @@
 # 작업 기록
 
+## 2026-12-31 16:05 KST · [프로토타입] — AI 제안 로케이터를 로그에 남기고 실패한 제안은 재시도에서 제외한다
+
+- 브랜치 `feat/self-healing`.
+- AI가 제안한 로케이터를 최대 5건까지 로그에 남긴다.
+- 재시도 때는 이번 실행에서 실패한 AI 제안과 DB의 `active`/`rejected`/`promoted` 대체 로케이터를 제외한다. 모델이 같은 값을 다시 줘도 코드에서 빼고, 제외된 값은 다음 실패 목록에 남긴다.
+- seed 대체 로케이터는 AI 재사용에 실패해도 `rejected`로 바꾸지 않는다.
+- 변경 파일: `apps/agent/src/order-automation/common/locator-suggest.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.spec.ts`, `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator.service.spec.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: 로케이터 제안·힐링 단위 테스트와 `lint` 통과.
+- 남은 이슈: `aria-label`이 있는 중첩 버튼은 `role`/`text` 로케이터로 찾기 어렵고, AI가 `button:has-text`를 제안해도 클릭이 실패한 사례가 있다.
+
 ## 2026-12-31 10:48 KST · [프로토타입] — SITE_A 로그인 후 프로세스 만들기 화면으로 이동한다
 
 - 브랜치 `feat/self-healing`.

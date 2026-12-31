@@ -48,6 +48,16 @@ export type LocatorSuggestAttempt = {
   failedSuggestions: string[];
 };
 
+export function toSuggestionKey(suggestion: {
+  strategy: string;
+  selector: string;
+  roleName?: string | null;
+}): string {
+  return suggestion.roleName
+    ? `${suggestion.strategy} ${suggestion.selector} ${suggestion.roleName}`
+    : `${suggestion.strategy} ${suggestion.selector}`;
+}
+
 @Injectable()
 export class LocatorSuggestService {
   constructor(
@@ -68,7 +78,13 @@ export class LocatorSuggestService {
       `${locator.siteCode} ${locator.locatorKey} 기본/대체 로케이터가 모두 실패해 AI 화면 분석을 시작합니다.${attemptLabel}`,
     );
 
-    const suggestions = await this.suggest(page, locator, attempt);
+    const failedKeys = await this.loadFailedKeys(locator, attempt);
+    const suggestions = this.excludeFailedSuggestions(
+      await this.suggest(page, locator, attempt, failedKeys),
+      locator,
+      failedKeys,
+      attempt,
+    );
     if (suggestions.length === 0) {
       this.logger.warn(
         `${locator.siteCode} ${locator.locatorKey} AI가 대체 로케이터를 제안하지 못했습니다.`,
@@ -76,7 +92,11 @@ export class LocatorSuggestService {
       return [];
     }
 
-    const saved = await this.savePending(locator, suggestions);
+    this.logger.info(
+      `${locator.siteCode} ${locator.locatorKey} AI가 제안한 로케이터 ${suggestions.length}건: ${this.formatSuggestions(suggestions)}`,
+    );
+
+    const saved = await this.savePending(locator, suggestions, attempt);
     this.logger.info(
       `${locator.siteCode} ${locator.locatorKey} AI 대체 로케이터 ${saved.length}건을 pending으로 저장했습니다.`,
     );
@@ -86,14 +106,12 @@ export class LocatorSuggestService {
   private async suggest(
     page: Page,
     locator: ActiveLocator,
-    attempt?: LocatorSuggestAttempt,
+    attempt: LocatorSuggestAttempt | undefined,
+    failedKeys: string[],
   ): Promise<LocatorSuggestion[]> {
     const html = this.clipHtml(await page.content());
     const screenshot = await page.screenshot({ fullPage: true, type: 'png' });
-    const failed = [
-      `${locator.strategy} ${locator.selector}`,
-      ...locator.alts.map((alt) => `${alt.strategy} ${alt.selector}`),
-    ].join(', ');
+    const failed = failedKeys.join(', ');
 
     const prompt = [
       '현재 웹 화면을 분석해서 아래 대상 요소를 찾을 수 있는 Playwright 로케이터를 제안하세요.',
@@ -106,11 +124,8 @@ export class LocatorSuggestService {
       attempt
         ? `AI 제안 시도: ${attempt.attempt}/${attempt.maxAttempts}`
         : undefined,
-      attempt && attempt.failedSuggestions.length > 0
-        ? `이전에 실패한 AI 제안: ${attempt.failedSuggestions.join(', ')}`
-        : undefined,
-      attempt && attempt.failedSuggestions.length > 0
-        ? '이전에 실패한 AI 제안과 다른 로케이터를 제안하세요.'
+      failedKeys.length > 0
+        ? '위에 적은 실패한 로케이터는 목록에서 제외하고, 다른 로케이터만 제안하세요.'
         : undefined,
       'JSON만 반환하세요. 형식은 {"suggestions":[{"strategy":"css|role|text|xpath|testid|label|placeholder","selector":"...","roleName":"...","reason":"..."}]} 입니다.',
       'selector는 strategy에 맞게 작성하세요. role이면 selector에 role 이름, roleName에 접근 가능한 이름을 넣으세요.',
@@ -216,6 +231,7 @@ export class LocatorSuggestService {
   private async savePending(
     locator: ActiveLocator,
     suggestions: LocatorSuggestion[],
+    attempt?: LocatorSuggestAttempt,
   ): Promise<AutomationLocatorAlt[]> {
     const currentMax = await this.prisma.automationLocatorAlt.aggregate({
       where: { locatorId: locator.id },
@@ -235,6 +251,11 @@ export class LocatorSuggestService {
       if (exists) {
         if (exists.status === 'pending' || exists.status === 'active') {
           saved.push(exists);
+        } else {
+          this.rememberFailedSuggestion(attempt, suggestion);
+          this.logger.warn(
+            `${locator.siteCode} ${locator.locatorKey} 이미 실패한 로케이터 제안이라 다시 시도하지 않습니다. ${toSuggestionKey(suggestion)}`,
+          );
         }
         continue;
       }
@@ -256,6 +277,89 @@ export class LocatorSuggestService {
     }
 
     return saved;
+  }
+
+  private async loadFailedKeys(
+    locator: ActiveLocator,
+    attempt?: LocatorSuggestAttempt,
+  ): Promise<string[]> {
+    const storedAlts = await this.prisma.automationLocatorAlt.findMany({
+      where: {
+        locatorId: locator.id,
+        status: { in: ['active', 'rejected', 'promoted'] },
+      },
+    });
+    const keys = [
+      toSuggestionKey(locator),
+      `${locator.strategy} ${locator.selector}`,
+      ...locator.alts.flatMap((alt) => [
+        toSuggestionKey(alt),
+        `${alt.strategy} ${alt.selector}`,
+      ]),
+      ...storedAlts.flatMap((alt) => [
+        toSuggestionKey(alt),
+        `${alt.strategy} ${alt.selector}`,
+      ]),
+      ...(attempt?.failedSuggestions ?? []),
+    ];
+
+    return [...new Set(keys)];
+  }
+
+  private excludeFailedSuggestions(
+    suggestions: LocatorSuggestion[],
+    locator: ActiveLocator,
+    failedKeys: string[],
+    attempt?: LocatorSuggestAttempt,
+  ): LocatorSuggestion[] {
+    const failed = new Set(failedKeys);
+    const kept: LocatorSuggestion[] = [];
+
+    for (const suggestion of suggestions) {
+      const key = toSuggestionKey(suggestion);
+      if (
+        failed.has(key) ||
+        failed.has(`${suggestion.strategy} ${suggestion.selector}`)
+      ) {
+        this.rememberFailedSuggestion(attempt, suggestion);
+        this.logger.warn(
+          `${locator.siteCode} ${locator.locatorKey} 이전에 실패한 로케이터 제안을 제외합니다. ${key}`,
+        );
+        continue;
+      }
+
+      kept.push(suggestion);
+    }
+
+    return kept;
+  }
+
+  private rememberFailedSuggestion(
+    attempt: LocatorSuggestAttempt | undefined,
+    suggestion: LocatorSuggestion,
+  ): void {
+    if (!attempt) {
+      return;
+    }
+
+    const keys = [
+      toSuggestionKey(suggestion),
+      `${suggestion.strategy} ${suggestion.selector}`,
+    ];
+    for (const key of keys) {
+      if (!attempt.failedSuggestions.includes(key)) {
+        attempt.failedSuggestions.push(key);
+      }
+    }
+  }
+
+  private formatSuggestions(suggestions: LocatorSuggestion[]): string {
+    return suggestions
+      .map((suggestion, index) => {
+        const roleName = suggestion.roleName ? ` ${suggestion.roleName}` : '';
+        return `${index + 1}) ${suggestion.strategy} ${suggestion.selector}${roleName}`;
+      })
+      .join(', ');
   }
 
   private clipHtml(html: string): string {

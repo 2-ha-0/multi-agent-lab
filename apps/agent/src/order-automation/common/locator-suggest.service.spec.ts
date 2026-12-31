@@ -69,6 +69,7 @@ describe('LocatorSuggestService', () => {
         automationLocatorAlt: {
           aggregate: async () => ({ _max: { priority: 8 } }),
           findFirst: async () => null,
+          findMany: async () => [],
           create,
         },
       } as unknown as PrismaService,
@@ -133,17 +134,19 @@ describe('LocatorSuggestService', () => {
       createdAt: new Date('2026-12-29T00:00:00.000Z'),
       updatedAt: new Date('2026-12-29T00:00:00.000Z'),
     }));
+    const info = vi.fn();
     const service = new LocatorSuggestService(
       {
         automationLocatorAlt: {
           aggregate: async () => ({ _max: { priority: 0 } }),
           findFirst: async () => null,
+          findMany: async () => [],
           create,
         },
       } as unknown as PrismaService,
       { complete } as unknown as LlmClient,
       {
-        info: vi.fn(),
+        info,
         warn: vi.fn(),
         error: vi.fn(),
       } as unknown as LoggerService,
@@ -164,6 +167,9 @@ describe('LocatorSuggestService', () => {
       '#five',
     ]);
     expect(create).toHaveBeenCalledTimes(5);
+    expect(info).toHaveBeenCalledWith(
+      'SITE_A login.username AI가 제안한 로케이터 5건: 1) css #one, 2) css #two, 3) css #three, 4) css #four, 5) css #five',
+    );
   });
 
   it('skips suggestions with an unsupported strategy and keeps valid ones', async () => {
@@ -171,7 +177,7 @@ describe('LocatorSuggestService', () => {
       JSON.stringify({
         suggestions: [
           { strategy: 'id', selector: 'username' },
-          { strategy: 'css', selector: '#username' },
+          { strategy: 'css', selector: '#account-email' },
         ],
       }),
     );
@@ -180,7 +186,7 @@ describe('LocatorSuggestService', () => {
       locatorId: 'locator-1',
       priority: 1,
       strategy: 'css',
-      selector: '#username',
+      selector: '#account-email',
       roleName: null,
       exactMatch: true,
       hasText: null,
@@ -199,6 +205,63 @@ describe('LocatorSuggestService', () => {
         automationLocatorAlt: {
           aggregate: async () => ({ _max: { priority: 0 } }),
           findFirst: async () => null,
+          findMany: async () => [],
+          create,
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn,
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'http://localhost:3000/mock/login',
+      content: async () => '<input id="account-email" />',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+
+    const suggestions = await service.suggestAndSave(page, createLocator());
+
+    expect(suggestions).toEqual([created]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('건너뜁니다'));
+  });
+
+  it('drops previously failed suggestions on retry', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [
+          { strategy: 'css', selector: '#username' },
+          { strategy: 'css', selector: '#account-email' },
+          { strategy: 'placeholder', selector: '아이디를 입력하세요.' },
+        ],
+      }),
+    );
+    const create = vi.fn(async ({ data }: { data: { selector: string } }) => ({
+      id: data.selector,
+      locatorId: 'locator-1',
+      priority: 1,
+      strategy: 'css',
+      selector: data.selector,
+      roleName: null,
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    }));
+    const warn = vi.fn();
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 0 } }),
+          findFirst: async () => null,
+          findMany: async () => [],
           create,
         },
       } as unknown as PrismaService,
@@ -215,9 +278,109 @@ describe('LocatorSuggestService', () => {
       screenshot: async () => Buffer.from('png'),
     } as unknown as Page;
 
-    const suggestions = await service.suggestAndSave(page, createLocator());
+    const suggestions = await service.suggestAndSave(page, createLocator(), {
+      attempt: 2,
+      maxAttempts: 3,
+      failedSuggestions: ['css #account-email'],
+    });
 
-    expect(suggestions).toEqual([created]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('건너뜁니다'));
+    expect(suggestions.map((suggestion) => suggestion.selector)).toEqual([
+      '아이디를 입력하세요.',
+    ]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('이전에 실패한 로케이터 제안을 제외합니다. css #username'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '이전에 실패한 로케이터 제안을 제외합니다. css #account-email',
+      ),
+    );
+  });
+
+  it('drops suggestions that already exist as rejected alternatives', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [
+          {
+            strategy: 'text',
+            selector: '프로세스 만들기',
+            roleName: 'Create Process Button',
+          },
+          { strategy: 'role', selector: 'button', roleName: '프로세스 만들기' },
+        ],
+      }),
+    );
+    const create = vi.fn(async ({ data }: { data: { selector: string } }) => ({
+      id: data.selector,
+      locatorId: 'locator-1',
+      priority: 2,
+      strategy: 'role',
+      selector: data.selector,
+      roleName: '프로세스 만들기',
+      exactMatch: true,
+      hasText: null,
+      filterSelector: null,
+      nthIndex: null,
+      source: 'healed',
+      status: 'pending',
+      confidence: null,
+      createdAt: new Date('2026-12-29T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+    }));
+    const warn = vi.fn();
+    const locator = {
+      ...createLocator(),
+      locatorKey: 'process.create',
+      action: 'click' as const,
+      strategy: 'css' as const,
+      selector: '#create-process',
+    };
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 1 } }),
+          findFirst: async () => null,
+          findMany: async () => [
+            {
+              strategy: 'text',
+              selector: '프로세스 만들기',
+              roleName: null,
+              status: 'rejected',
+            },
+          ],
+          create,
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn,
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'https://worktro.ngrok.dev/work-designer/develop',
+      content: async () => '<button>프로세스 만들기</button>',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+    const attempt = {
+      attempt: 2,
+      maxAttempts: 3,
+      failedSuggestions: [] as string[],
+    };
+
+    const suggestions = await service.suggestAndSave(page, locator, attempt);
+
+    expect(suggestions.map((suggestion) => suggestion.selector)).toEqual([
+      'button',
+    ]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(attempt.failedSuggestions).toContain('text 프로세스 만들기');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '이전에 실패한 로케이터 제안을 제외합니다. text 프로세스 만들기',
+      ),
+    );
   });
 });

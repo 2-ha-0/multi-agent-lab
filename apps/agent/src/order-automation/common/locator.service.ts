@@ -6,7 +6,10 @@ import type {
   LocatorStrategy,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { LocatorSuggestService } from './locator-suggest.service.js';
+import {
+  LocatorSuggestService,
+  toSuggestionKey,
+} from './locator-suggest.service.js';
 import { LoggerService } from './logger.service.js';
 
 export type ActiveLocator = AutomationLocator & {
@@ -158,7 +161,7 @@ export class LocatorService {
             ALT_TIMEOUT_MS,
             action,
           );
-          const suggestionText = `${suggestion.strategy} ${suggestion.selector}`;
+          const suggestionText = toSuggestionKey(suggestion);
 
           if (match) {
             suggestion.nthIndex = match.nthIndex;
@@ -170,7 +173,9 @@ export class LocatorService {
             return match.target;
           }
 
-          failedSuggestions.push(suggestionText);
+          if (!failedSuggestions.includes(suggestionText)) {
+            failedSuggestions.push(suggestionText);
+          }
           await this.rejectSuggestion(locator, suggestion);
         }
       } catch (error) {
@@ -193,6 +198,10 @@ export class LocatorService {
     locator: ActiveLocator,
     suggestion: AutomationLocatorAlt,
   ): Promise<void> {
+    if (suggestion.source !== 'healed') {
+      return;
+    }
+
     try {
       await this.prisma.automationLocatorAlt.update({
         where: { id: suggestion.id },

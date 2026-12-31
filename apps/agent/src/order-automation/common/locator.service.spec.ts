@@ -382,6 +382,24 @@ describe('LocatorService', () => {
       service.fill(page, createActiveLocator(), 'demo'),
     ).rejects.toThrow('AI 제안 3회 시도 후에도 실패했습니다.');
     expect(suggestAndSave).toHaveBeenCalledTimes(3);
+    expect(suggestAndSave).toHaveBeenNthCalledWith(
+      2,
+      page,
+      expect.anything(),
+      expect.objectContaining({
+        attempt: 2,
+        failedSuggestions: ['css #account-email'],
+      }),
+    );
+    expect(suggestAndSave).toHaveBeenNthCalledWith(
+      3,
+      page,
+      expect.anything(),
+      expect.objectContaining({
+        attempt: 3,
+        failedSuggestions: ['css #account-email'],
+      }),
+    );
     expect(update).toHaveBeenCalledWith({
       where: { id: 'alt-healed-1' },
       data: { status: 'rejected' },
