@@ -1,5 +1,14 @@
 # 작업 기록
 
+## 2026-12-31 16:42 KST · [프로토타입] — AI Locator 제안에 실행 진단과 DOM 정보를 전달한다
+
+- 브랜치 `feat/self-healing`.
+- 기본/대체 Locator가 실패한 뒤 AI에 넘기는 텍스트에 실행 오류, 실패 유형, 매칭 요소, 접근성 정보, 주요 인터랙션 요소를 추가한다. HTML 20,000자 제한과 스크린샷 전달, 이미지 실패 시 텍스트 재요청은 유지한다.
+- Playwright 1.66.1의 `ariaSnapshotJSON`으로 Accessible Name과 Role을 읽고, 계산할 수 없으면 HTML 속성만 전달한다.
+- 변경 파일: `apps/agent/src/order-automation/common/locator-diagnosis.ts`, `apps/agent/src/order-automation/common/locator-diagnosis.spec.ts`, `apps/agent/src/order-automation/common/locator.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.ts`, `apps/agent/src/order-automation/common/locator-suggest.service.spec.ts`, `docs/AGENT_WORKLOG.md`.
+- 검증: `pnpm --filter agent test`, `lint`, `build` 통과. 중첩 버튼에서 매칭 요소가 DIV이고 가장 가까운 클릭 대상이 `create-process` 버튼인 것을 확인했다.
+- 남은 이슈: `role button`처럼 strategy와 selector만 같은 제안이 접근성 이름이 달라도 실패 목록에서 제외된다. AI 제안 시도의 Playwright 오류는 터미널에 남지 않는다.
+
 ## 2026-12-31 16:05 KST · [프로토타입] — AI 제안 로케이터를 로그에 남기고 실패한 제안은 재시도에서 제외한다
 
 - 브랜치 `feat/self-healing`.

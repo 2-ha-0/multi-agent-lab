@@ -10,11 +10,16 @@ import {
   LocatorSuggestService,
   toSuggestionKey,
 } from './locator-suggest.service.js';
+import {
+  createPlaywrightLocator,
+  type LocatorExecutionFailure,
+} from './locator-diagnosis.js';
 import { LoggerService } from './logger.service.js';
 
 export type ActiveLocator = AutomationLocator & {
   alts: AutomationLocatorAlt[];
   usedAlt?: AutomationLocatorAlt;
+  executionFailures?: LocatorExecutionFailure[];
 };
 
 type LocatorCandidate = {
@@ -160,6 +165,7 @@ export class LocatorService {
             true,
             ALT_TIMEOUT_MS,
             action,
+            locator,
           );
           const suggestionText = toSuggestionKey(suggestion);
 
@@ -240,9 +246,16 @@ export class LocatorService {
     wait: boolean,
     timeout: number,
     action?: (target: Locator) => Promise<void>,
+    locator?: ActiveLocator,
   ): Promise<{ target: Locator; nthIndex: number | null } | null> {
     const base = this.createFilteredLocator(page, candidate);
-    const indexes = await this.resolveNthIndexes(base, candidate, wait, timeout);
+    const indexes = await this.resolveNthIndexes(
+      base,
+      candidate,
+      wait,
+      timeout,
+      locator,
+    );
 
     for (const nthIndex of indexes) {
       const target = base.nth(nthIndex);
@@ -265,7 +278,13 @@ export class LocatorService {
           target,
           nthIndex: this.toStoredNthIndex(candidate, indexes, nthIndex),
         };
-      } catch {
+      } catch (error) {
+        this.recordExecutionFailure(
+          locator,
+          candidate,
+          action ? locator?.action ?? 'action' : wait ? 'wait' : 'locate',
+          error,
+        );
         continue;
       }
     }
@@ -295,6 +314,7 @@ export class LocatorService {
         wait,
         this.getWaitTimeout(locator, index),
         action,
+        locator,
       );
       if (!match) {
         continue;
@@ -327,6 +347,7 @@ export class LocatorService {
     candidate: LocatorCandidate,
     wait: boolean,
     timeout: number,
+    locator?: ActiveLocator,
   ): Promise<number[]> {
     if (candidate.nthIndex !== null) {
       return [candidate.nthIndex];
@@ -338,7 +359,8 @@ export class LocatorService {
           state: 'visible',
           timeout,
         });
-      } catch {
+      } catch (error) {
+        this.recordExecutionFailure(locator, candidate, 'wait', error);
         return [];
       }
     }
@@ -533,52 +555,25 @@ export class LocatorService {
     page: Page,
     candidate: LocatorCandidate,
   ): Locator {
-    let target = this.createBaseLocator(page, candidate);
-
-    if (candidate.filterSelector) {
-      target = target.locator(candidate.filterSelector);
-    }
-
-    if (candidate.hasText) {
-      target = target.filter({ hasText: candidate.hasText });
-    }
-
-    return target;
+    return createPlaywrightLocator(page, candidate);
   }
 
-  private createBaseLocator(page: Page, candidate: LocatorCandidate): Locator {
-    switch (candidate.strategy) {
-      case 'css':
-        return page.locator(candidate.selector);
-      case 'xpath':
-        return page.locator(`xpath=${candidate.selector}`);
-      case 'testid':
-        return page.getByTestId(candidate.selector);
-      case 'label':
-        return page.getByLabel(candidate.selector, {
-          exact: candidate.exactMatch,
-        });
-      case 'placeholder':
-        return page.getByPlaceholder(candidate.selector, {
-          exact: candidate.exactMatch,
-        });
-      case 'text':
-        return page.getByText(candidate.selector, {
-          exact: candidate.exactMatch,
-        });
-      case 'role':
-        return page.getByRole(
-          candidate.selector as Parameters<Page['getByRole']>[0],
-          {
-            name: candidate.roleName ?? undefined,
-            exact: candidate.exactMatch,
-          },
-        );
-      default:
-        throw new Error(
-          `지원하지 않는 로케이터 전략입니다. ${String(candidate.strategy)}`,
-        );
+  private recordExecutionFailure(
+    locator: ActiveLocator | undefined,
+    candidate: LocatorCandidate,
+    stage: string,
+    error: unknown,
+  ): void {
+    if (!locator) {
+      return;
     }
+
+    locator.executionFailures ??= [];
+    locator.executionFailures.push({
+      ...candidate,
+      stage,
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 

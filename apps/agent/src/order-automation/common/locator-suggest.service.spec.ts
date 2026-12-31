@@ -383,4 +383,149 @@ describe('LocatorSuggestService', () => {
       ),
     );
   });
+
+  it('includes failure diagnosis and analysis rules in the text prompt', async () => {
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        suggestions: [{ strategy: 'css', selector: '#account-email' }],
+      }),
+    );
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 0 } }),
+          findFirst: async () => null,
+          findMany: async () => [],
+          create: async ({ data }: { data: { selector: string } }) => ({
+            id: data.selector,
+            locatorId: 'locator-1',
+            priority: 1,
+            strategy: 'css',
+            selector: data.selector,
+            roleName: null,
+            exactMatch: true,
+            hasText: null,
+            filterSelector: null,
+            nthIndex: null,
+            source: 'healed',
+            status: 'pending',
+            confidence: null,
+            createdAt: new Date('2026-12-29T00:00:00.000Z'),
+            updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+          }),
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'http://localhost:3000/mock/login',
+      content: async () => '<input id="username" />',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+    const locator = {
+      ...createLocator(),
+      executionFailures: [
+        {
+          strategy: 'css' as const,
+          selector: '#username',
+          roleName: null,
+          exactMatch: true,
+          hasText: null,
+          filterSelector: null,
+          nthIndex: null,
+          stage: 'fill',
+          errorMessage: 'Timeout 3000ms exceeded.',
+        },
+      ],
+    };
+
+    await service.suggestAndSave(page, locator);
+
+    const prompt = readPrompt(complete.mock.calls[0]?.[0]);
+    expect(prompt).toContain('실행 진단:');
+    expect(prompt).toContain('주요 인터랙션 요소:');
+    expect(prompt).toContain('기존 Locator가 실패한 이유를 먼저 분석하세요.');
+    expect(prompt).toContain(
+      '실패한 Locator의 문자열만 바꾸는 방식으로 재제안하지 마세요.',
+    );
+    expect(prompt).toContain('실패한 로케이터:');
+    expect(prompt).toContain('HTML:');
+  });
+
+  it('keeps diagnosis in the text-only retry after an image call fails', async () => {
+    const complete = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('image unsupported'))
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          suggestions: [{ strategy: 'css', selector: '#account-email' }],
+        }),
+      );
+    const service = new LocatorSuggestService(
+      {
+        automationLocatorAlt: {
+          aggregate: async () => ({ _max: { priority: 0 } }),
+          findFirst: async () => null,
+          findMany: async () => [],
+          create: async ({ data }: { data: { selector: string } }) => ({
+            id: data.selector,
+            locatorId: 'locator-1',
+            priority: 1,
+            strategy: 'css',
+            selector: data.selector,
+            roleName: null,
+            exactMatch: true,
+            hasText: null,
+            filterSelector: null,
+            nthIndex: null,
+            source: 'healed',
+            status: 'pending',
+            confidence: null,
+            createdAt: new Date('2026-12-29T00:00:00.000Z'),
+            updatedAt: new Date('2026-12-29T00:00:00.000Z'),
+          }),
+        },
+      } as unknown as PrismaService,
+      { complete } as unknown as LlmClient,
+      {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      } as unknown as LoggerService,
+    );
+    const page = {
+      url: () => 'http://localhost:3000/mock/login',
+      content: async () => '<input id="username" />',
+      screenshot: async () => Buffer.from('png'),
+    } as unknown as Page;
+
+    await service.suggestAndSave(page, createLocator());
+
+    expect(complete).toHaveBeenCalledTimes(2);
+    const retryPrompt = readPrompt(complete.mock.calls[1]?.[0]);
+    expect(retryPrompt).toContain('실행 진단:');
+    expect(retryPrompt).toContain('주요 인터랙션 요소:');
+    expect(retryPrompt).toContain('aria-label, role, Accessible Name을 우선적으로 활용하세요.');
+  });
 });
+
+function readPrompt(
+  messages:
+    | Array<{
+        role: string;
+        content: string | Array<{ type: string; text?: string }>;
+      }>
+    | undefined,
+): string {
+  const content = messages?.[1]?.content;
+  if (typeof content === 'string') {
+    return content;
+  }
+
+  return content?.find((part) => part.type === 'text')?.text ?? '';
+}
